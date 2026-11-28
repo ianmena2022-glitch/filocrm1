@@ -173,6 +173,14 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
 .service-btn{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px 12px;cursor:pointer;transition:all .2s;text-align:left}
 .service-btn:hover{border-color:rgba(255,209,0,.3);background:rgba(255,209,0,.05)}
 .service-btn.selected{border-color:var(--y);background:rgba(255,209,0,.1)}
+.service-btn{position:relative}
+.service-btn.selected::after{content:"✓";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--y);color:#050d18;font:800 12px/20px Barlow,sans-serif;text-align:center}
+.service-btn.selected .svc-name{padding-right:22px}
+.svc-hint{font-size:12px;color:var(--g);margin:-6px 0 12px}
+.svc-total{display:none;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,209,0,.08);border:1px solid rgba(255,209,0,.25);font-size:13px}
+.svc-total.show{display:flex}
+.svc-total b{color:var(--y);font-family:'Oswald',sans-serif;font-size:16px;font-weight:500}
+.svc-limit{display:none;font-size:12px;color:#fbbf24;margin-top:8px}
 .svc-name{font-size:14px;font-weight:700;margin-bottom:6px}
 .svc-meta{display:flex;gap:8px;flex-wrap:wrap}
 .svc-price{font-family:'Oswald',sans-serif;font-size:16px;color:var(--y)}
@@ -351,8 +359,11 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
         <button class="btn-member-change" onclick="cancelMemberFlow()">✕ Cambiar</button>
       </div>
       <div class="card">
-        <div class="card-title">✂️ ¿Qué servicio querés?</div>
+        <div class="card-title" id="svc-title">✂️ ¿Qué servicio querés?</div>
+        <div class="svc-hint" id="svc-hint">Podés elegir hasta 3 servicios (ej. corte + barba).</div>
         <div class="service-grid" id="service-grid"></div>
+        <div class="svc-total" id="svc-total"></div>
+        <div class="svc-limit" id="svc-limit">Podés elegir hasta 3 servicios. Sacá uno para sumar otro.</div>
       </div>
       <button class="btn-primary" id="btn-next-service" onclick="goToDate()" disabled>Elegir fecha →</button>
       <button class="btn-back" id="btn-back-to-branch" onclick="goBackToBranch()" style="display:none">← Cambiar sucursal</button>
@@ -573,7 +584,9 @@ let currentBranchSlug = null; // slug de la sucursal elegida (solo modo enterpri
 
 let shopData = null;
 let services = [];
-let selectedService = null;
+let selectedService = null;   // combinado de lo elegido: nombres unidos, precio y duración sumados
+let selectedServices = [];    // servicios elegidos, en el orden en que se tocaron (máx. 3)
+const MAX_SERVICES = 3;
 let selectedDate = null;
 let selectedTime = null;
 let selectedBarber = null;
@@ -810,6 +823,7 @@ async function selectBranch(branchSlug, btnEl) {
     currentBranchSlug = branchSlug;
 
     loadShopData(data);
+    selectedServices = [];   // otra sucursal, otros servicios
     renderServices();
 
     // Marcar step-0 como done
@@ -844,6 +858,10 @@ function goBackToBranch() {
 // ── SERVICES ──
 function renderServices() {
   const grid = document.getElementById('service-grid');
+  const hint = document.getElementById('svc-hint');
+  if (hint) hint.style.display = isMemberFlow ? 'none' : '';
+  const title = document.getElementById('svc-title');
+  if (title) title.textContent = isMemberFlow ? '✂️ ¿Qué servicio querés?' : '✂️ ¿Qué servicios querés?';
   if (!services.length) {
     grid.innerHTML = '<div style="color:var(--g);font-size:13px;grid-column:1/-1;padding:16px 0">Sin servicios configurados todavía.</div>';
     return;
@@ -859,6 +877,7 @@ function renderServices() {
       </div>
     </div>
   `).join('');
+  syncServiceSelection();
 }
 
 // ── MEMBER FLOW ──
@@ -899,8 +918,7 @@ async function verifyMember() {
     document.getElementById('member-banner-sub').textContent = `👑 Membresía ${plan}`;
 
     // Deseleccionar servicio previo
-    selectedService = null;
-    document.getElementById('btn-next-service').disabled = true;
+    selectedServices = [];
     renderServices();
     showScreen('service');
     setStep(1);
@@ -914,19 +932,66 @@ async function verifyMember() {
 function cancelMemberFlow() {
   isMemberFlow = false;
   memberData = null;
-  selectedService = null;
-  document.getElementById('btn-next-service').disabled = true;
+  selectedServices = [];
   document.getElementById('member-teaser').style.display = 'flex';
   document.getElementById('member-active-banner').style.display = 'none';
   renderServices();
 }
 
 function selectService(id) {
-  selectedService = services.find(s => s.id === id);
-  document.querySelectorAll('.service-btn').forEach(b => b.classList.remove('selected'));
-  document.getElementById('svc-' + id).classList.add('selected');
-  document.getElementById('btn-next-service').disabled = false;
-  revealNext('btn-next-service');
+  const svc = services.find(s => s.id === id);
+  if (!svc) return;
+  const limitEl = document.getElementById('svc-limit');
+  if (limitEl) limitEl.style.display = 'none';
+  if (isMemberFlow) {
+    // Con membresía se reserva un solo servicio
+    selectedServices = [svc];
+  } else if (selectedServices.some(s => s.id === id)) {
+    selectedServices = selectedServices.filter(s => s.id !== id);
+  } else if (selectedServices.length >= MAX_SERVICES) {
+    if (limitEl) limitEl.style.display = 'block';
+    return;
+  } else {
+    selectedServices = [...selectedServices, svc];
+  }
+  syncServiceSelection();
+  if (selectedServices.length) revealNext('btn-next-service');
+}
+
+// Recalcula el servicio combinado y refleja la selección en pantalla
+function syncServiceSelection() {
+  const list = selectedServices;
+  selectedService = !list.length ? null : list.length === 1 ? list[0] : {
+    id: list[0].id,
+    name: list.map(s => s.name).join(' + '),
+    price: list.reduce((t, s) => t + (parseFloat(s.price) || 0), 0),
+    duration_minutes: list.reduce((t, s) => t + (parseInt(s.duration_minutes) || 30), 0),
+  };
+  document.querySelectorAll('#service-grid .service-btn').forEach(b => {
+    b.classList.toggle('selected', list.some(s => 'svc-' + s.id === b.id));
+  });
+  const total = document.getElementById('svc-total');
+  if (total) {
+    if (list.length > 1) {
+      total.innerHTML = `<span>${list.length} servicios · ${selectedService.duration_minutes} min</span>` +
+        (isMemberFlow ? '' : `<b>$${selectedService.price.toLocaleString('es-AR')}</b>`);
+      total.classList.add('show');
+    } else {
+      total.classList.remove('show');
+    }
+  }
+  const btn = document.getElementById('btn-next-service');
+  if (btn) btn.disabled = !list.length;
+}
+
+function clearServiceSelection() {
+  selectedServices = [];
+  syncServiceSelection();
+}
+
+// Ids que viajan al servidor (todos los elegidos)
+function serviceIdsParam() {
+  return selectedServices.map(s => s.id).join(',');
 }
 
 // En el celular el botón para seguir queda abajo de todo: llevarlo a la vista al elegir
@@ -1025,7 +1090,7 @@ async function loadSlots() {
 
   try {
     const params = new URLSearchParams({ date: selectedDate });
-    if (selectedService) params.set('service_id', selectedService.id);
+    if (selectedServices.length) params.set('service_ids', serviceIdsParam());
     if (selectedBarber) params.set('barber_id', selectedBarber.id);
     const res = await fetch(`${API}/available?${params}`);
     const data = await res.json();
@@ -1076,7 +1141,7 @@ function goToForm() {
     .toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long' });
 
   document.getElementById('summary').innerHTML = `
-    <div class="summary-row"><span class="summary-label">Servicio</span><span class="summary-value">${escapeHtmlT(selectedService?.name || 'Sin servicio')}</span></div>
+    <div class="summary-row"><span class="summary-label">${selectedServices.length > 1 ? 'Servicios' : 'Servicio'}</span><span class="summary-value">${escapeHtmlT(selectedService?.name || 'Sin servicio')}</span></div>
     <div class="summary-row"><span class="summary-label">Fecha</span><span class="summary-value">${dateFormatted}</span></div>
     <div class="summary-row"><span class="summary-label">Hora</span><span class="summary-value">${selectedTime}</span></div>
     ${selectedBarber ? `<div class="summary-row"><span class="summary-label">Barbero</span><span class="summary-value">✂️ ${escapeHtmlT(selectedBarber.name)}</span></div>` : ''}
@@ -1145,6 +1210,7 @@ async function doReserve({ name, phone, address, clientChoice }) {
         chosen_barber_id: selectedBarber?.id || null,
         any_barber: anyBarberPicked,
         service_id: selectedService?.id || null,
+        service_ids: selectedServices.map(s => s.id),
         date: selectedDate,
         time_start: selectedTime,
         redeem_item_id: selectedPrize?.id || null,
@@ -1308,7 +1374,7 @@ function goBack(toStep) {
   if (!barberFirst() && toStep <= 3) resetBarber();
   if (barberFirst() && document.getElementById('screen-barber')?.style.display === 'block') resetBarber();
   if (toStep <= 2) selectedTime = null;
-  if (toStep <= 1) { selectedDate = null; if (!barberFirst()) selectedService = null; }
+  if (toStep <= 1) { selectedDate = null; if (!barberFirst()) clearServiceSelection(); }
 
   // Con elección de barbero el flujo es: service(1) > barber(4) > date(2) > time(3) > form(5).
   // Volver desde la fecha lleva al barbero; desde el barbero, al servicio.

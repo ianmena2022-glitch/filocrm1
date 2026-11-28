@@ -13,6 +13,26 @@ const MAX_UPCOMING_PER_PHONE = 3;
 const ACTIVE_APPT_SQL = `(a.status IN ('pending','confirmed') OR (a.status = 'waiting_sena' AND (a.sena_expires_at IS NULL OR a.sena_expires_at > NOW())))`;
 
 // Link para que el cliente vea o cancele su turno: id + firma (no se puede adivinar el de otro turno)
+// Servicios pedidos en la reserva: hasta 3, sin repetir. Acepta service_ids (array o "1,2,3") o el viejo service_id.
+const MAX_BOOKING_SERVICES = 3;
+function requestedServiceIds(src) {
+  let raw = src.service_ids;
+  if (typeof raw === 'string') raw = raw.split(',');
+  if (!Array.isArray(raw) || !raw.length) raw = src.service_id ? [src.service_id] : [];
+  const ids = [];
+  for (const v of raw) {
+    const id = parseInt(v);
+    if (id > 0 && !ids.includes(id)) ids.push(id);
+  }
+  return ids.slice(0, MAX_BOOKING_SERVICES);
+}
+// Trae los servicios del local en el orden en que los eligió el cliente (ignora los que no son del local)
+async function loadShopServices(db, ids, shopId) {
+  if (!ids.length) return [];
+  const r = await db.query('SELECT * FROM services WHERE id = ANY($1::int[]) AND shop_id=$2', [ids, shopId]);
+  return ids.map(id => r.rows.find(x => x.id === id)).filter(Boolean);
+}
+
 function manageToken(apptId) {
   const sig = crypto.createHmac('sha256', `${process.env.JWT_SECRET || 'filo'}:turno`).update(String(apptId)).digest('hex').slice(0, 20);
   return `${apptId}-${sig}`;
@@ -216,10 +236,11 @@ router.get('/:slug/member-verify', publicGetLimiter, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// GET /api/booking/:slug/available?date=YYYY-MM-DD&service_id=X
-// Devuelve los slots disponibles para una fecha y servicio
+// GET /api/booking/:slug/available?date=YYYY-MM-DD&service_ids=X,Y (o service_id=X)
+// Devuelve los slots disponibles para una fecha y los servicios elegidos (la duración es la suma)
 router.get('/:slug/available', publicGetLimiter, async (req, res) => {
-  const { date, service_id } = req.query;
+  const { date } = req.query;
+  const serviceIds = requestedServiceIds(req.query);
   // Si el cliente ya eligió con quién atenderse, solo los horarios de ese barbero
   const onlyBarberId = parseInt(req.query.barber_id) || null;
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha requerida' });
@@ -236,15 +257,10 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
     const todayLocal = shopDate(tz);
     if (date < todayLocal) return res.json({ slots: [], duration: 30, past: true });
 
-    // Duración del servicio
+    // Duración: la suma de los servicios elegidos
     let duration = 30;
-    if (service_id) {
-      const svc = await pool.query(
-        'SELECT duration_minutes FROM services WHERE id=$1 AND shop_id=$2',
-        [service_id, shopId]
-      );
-      if (svc.rows.length) duration = svc.rows[0].duration_minutes || 30;
-    }
+    const svcs = await loadShopServices(pool, serviceIds, shopId);
+    if (svcs.length) duration = svcs.reduce((t, x) => t + (parseInt(x.duration_minutes) || 30), 0);
 
     // Generar slots según horario configurado
     const shopFull = await pool.query(
@@ -518,7 +534,11 @@ function reserveRateLimit(req, res, next) {
 
 // POST /api/booking/:slug/reserve — crear reserva
 router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
-  const { service_id, date, time_start, redeem_item_id, chosen_barber_id, is_member_booking, membership_id } = req.body;
+  const { date, time_start, redeem_item_id, chosen_barber_id, is_member_booking, membership_id } = req.body;
+  // Servicios elegidos (hasta 3). Con membresía se reserva uno solo, como siempre.
+  let serviceIds = requestedServiceIds(req.body);
+  if (is_member_booking) serviceIds = serviceIds.slice(0, 1);
+  const service_id = serviceIds[0] || null;
   // El cliente eligió "cualquier profesional": lo asigna el sistema (al menos cargado) y puede sumar bonus
   const anyBarber = req.body.any_barber === true;
   // Datos públicos: sin < > (evita HTML inyectado en el CRM del dueño) y con largo acotado
@@ -657,24 +677,30 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       chosenClientId = choice.client ? choice.client.id : null;
     }
 
-    // Resolver servicio
+    // Resolver servicios: un solo turno con los nombres unidos ("Corte + Barba"), precios, costos y duraciones sumados
     let svcName = null, svcPrice = 0, svcCost = 0, duration = 30;
     let svcCommissionPct = null; // comisión custom del servicio (null = usar la del barbero)
-    if (service_id) {
-      const svc = await pool.query(
-        'SELECT * FROM services WHERE id=$1 AND shop_id=$2',
-        [service_id, shopData.id]
-      );
-      if (svc.rows.length) {
-        svcName     = svc.rows[0].name;
-        svcPrice    = is_member_booking ? 0 : svc.rows[0].price; // membresía = sin cargo
-        svcCost     = svc.rows[0].cost;
-        duration    = svc.rows[0].duration_minutes || 30;
-        if (svc.rows[0].commission_pct !== null && svc.rows[0].commission_pct !== undefined) {
-          svcCommissionPct = parseInt(svc.rows[0].commission_pct);
-        }
+    const svcRows = await loadShopServices(pool, serviceIds, shopData.id);
+    if (svcRows.length) {
+      svcName  = svcRows.map(x => x.name).join(' + ');
+      svcPrice = is_member_booking ? 0 : svcRows.reduce((t, x) => t + (parseFloat(x.price) || 0), 0); // membresía = sin cargo
+      svcCost  = svcRows.reduce((t, x) => t + (parseFloat(x.cost) || 0), 0);
+      duration = svcRows.reduce((t, x) => t + (parseInt(x.duration_minutes) || 30), 0);
+      if (svcRows.length === 1 && svcRows[0].commission_pct !== null && svcRows[0].commission_pct !== undefined) {
+        svcCommissionPct = parseInt(svcRows[0].commission_pct);
       }
     }
+    // Con varios servicios, la comisión se pondera por precio: cada servicio usa la suya o, si no tiene, la del barbero
+    const blendCommission = (barberPct) => {
+      if (svcRows.length < 2 || !svcRows.some(x => x.commission_pct !== null && x.commission_pct !== undefined)) return null;
+      const total = svcRows.reduce((t, x) => t + (parseFloat(x.price) || 0), 0);
+      if (!(total > 0)) return null;
+      const amount = svcRows.reduce((t, x) => {
+        const pct = (x.commission_pct !== null && x.commission_pct !== undefined) ? parseInt(x.commission_pct) : barberPct;
+        return t + (parseFloat(x.price) || 0) * pct / 100;
+      }, 0);
+      return Math.round(amount / total * 100);
+    };
 
     // Calcular time_end
     const [h, m] = time_start.split(':').map(Number);
@@ -893,6 +919,10 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       // Prioridad comisión: servicio custom > barbero > 0 (sin barbero asignado)
       if (assignedBarberId && svcCommissionPct !== null) {
         assignedBarberCommission = svcCommissionPct;
+      }
+      if (assignedBarberId) {
+        const blended = blendCommission(assignedBarberCommission);
+        if (blended !== null) assignedBarberCommission = blended;
       }
 
       // Crear turno (con redeemInfo ya calculado)
