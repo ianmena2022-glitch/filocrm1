@@ -3,7 +3,7 @@
 // La sucursal depende de su dueño enterprise; las cuentas test siempre tienen acceso.
 const pool = require('../db/pool');
 
-const GRACE_DAYS = 3; // suscripción paga: 3 días para renovar (el trial no tiene gracia)
+const GRACE_DAYS = 2; // suscripción paga: 2 días para renovar (el trial no tiene gracia)
 const SQL = 'SELECT id, subscription_status, trial_ends_at, is_test, plan, is_branch, parent_enterprise_id FROM shops WHERE id=$1';
 
 async function shopHasAccess(shopId) {

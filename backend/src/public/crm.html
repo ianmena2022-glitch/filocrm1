@@ -707,6 +707,17 @@ button, .btn, .nav-item, [role="button"], [onclick] { touch-action: manipulation
 }
 @keyframes wppBannerSlide { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
 #wpp-alert-banner.visible { display:flex; }
+#plan-grace-banner { display:none; position:sticky; top:0; z-index:60; align-items:center; gap:14px; padding:12px 18px; background:linear-gradient(90deg,#b91c1c,#dc2626); color:#fff; box-shadow:0 8px 24px rgba(220,38,38,.35); border-bottom:1px solid rgba(255,255,255,.15) }
+#plan-grace-banner.visible { display:flex; }
+#plan-grace-banner .pg-icon { font-size:20px; flex-shrink:0; animation:pulseSoft 1.6s ease-in-out infinite }
+#plan-grace-banner .pg-body { flex:1; min-width:0 }
+#plan-grace-banner .pg-title { font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:15px; letter-spacing:.6px; text-transform:uppercase }
+#plan-grace-banner .pg-msg { font-size:13px; line-height:1.35; opacity:.95; margin-top:1px }
+#plan-grace-banner .pg-btn { flex-shrink:0; background:#fff; color:#b91c1c; border:none; border-radius:10px; padding:10px 16px; font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:14px; letter-spacing:.5px; text-transform:uppercase; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.25) }
+#plan-grace-banner .pg-btn:hover { transform:translateY(-1px) }
+@media (max-width:640px){ #plan-grace-banner { flex-wrap:wrap; padding:12px 14px } #plan-grace-banner .pg-btn { width:100% } }
+.trial-badge.expired { background:rgba(220,38,38,.16); border-color:rgba(248,113,113,.55); color:#fca5a5 }
+.trial-badge.expired .trial-dot { background:#ef4444; animation:pulseSoft 1.2s ease-in-out infinite }
 #wpp-alert-banner.info { background:rgba(10,25,40,.72); border-bottom-color:rgba(100,180,255,.14); color:rgba(210,230,255,.9); }
 #wpp-alert-banner.info .wpp-alert-title { color:#9adcff; }
 .wpp-alert-icon { font-size:14px; flex-shrink:0; line-height:1; opacity:.85; }
@@ -2574,6 +2585,16 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
   </nav>
 
   <main class="main">
+
+    <!-- ── Plan vencido, en período de gracia: aviso rojo sin decir cuánto falta ── -->
+    <div id="plan-grace-banner" role="alert">
+      <span class="pg-icon" aria-hidden="true">⚠️</span>
+      <div class="pg-body">
+        <div class="pg-title">Tu plan venció</div>
+        <div class="pg-msg">Tu acceso a FILO se va a suspender. Renová ahora para no perder tu agenda, los turnos online y tus clientes.</div>
+      </div>
+      <button type="button" class="pg-btn" onclick="openQRModal(currentShop?.filo_plan || 'staff')">Renovar ahora</button>
+    </div>
 
     <!-- ── WPP Alert Banner ── -->
     <div id="wpp-alert-banner">
@@ -6327,6 +6348,13 @@ async function startApp() {
     }
     _daysLeft = _daysLeft ?? 0;
     let _badgeHTML = null;
+    // Plan pago vencido, todavía con acceso (período de gracia): aviso rojo sin decir cuánto le queda
+    let _inGrace = false;
+    if (_status === 'active' && currentShop?.trial_ends_at) {
+      const [gy, gm, gd] = currentShop.trial_ends_at.split('T')[0].split('-').map(Number);
+      _inGrace = new Date(gy, gm - 1, gd, 23, 59, 59) < new Date();
+    }
+    document.getElementById('plan-grace-banner')?.classList.toggle('visible', _inGrace);
 
     if (_status === 'trial') {
       const label = _daysLeft <= 1 ? 'Trial: último día' : `Trial: ${_daysLeft}d`;
@@ -6335,6 +6363,12 @@ async function startApp() {
         <span class="trial-dot"></span>
         <span class="trial-label">FREE TRIAL</span>
         <span>${label}</span>
+      </div>`;
+    } else if (_inGrace) {
+      _badgeHTML = `<div class="trial-badge urgent expired" onclick="openQRModal('${currentShop.filo_plan||'staff'}')" title="Renovar plan">
+        <span class="trial-dot"></span>
+        <span class="trial-label">RENOVAR</span>
+        <span>Plan vencido</span>
       </div>`;
     } else if (_status === 'active' && _daysLeft <= 7) {
       const label = _daysLeft <= 1 ? 'Plan: último día' : `Plan vence en ${_daysLeft}d`;

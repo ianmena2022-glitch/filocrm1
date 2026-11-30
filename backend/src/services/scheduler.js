@@ -134,12 +134,12 @@ async function runTrialExpiration() {
 }
 
 // ── Auto-expiración de cuentas activas con cuota vencida ──────────────────────
-// Pasa a 'expired' las cuentas 'active' cuyo trial_ends_at + 3 días de gracia
+// Pasa a 'expired' las cuentas 'active' cuyo trial_ends_at + 2 días de gracia
 // ya pasaron sin renovación. Esto cubre clientes que pagaron alguna vez pero
 // no renovaron en el ciclo siguiente.
 async function runActiveExpiration() {
   try {
-    const GRACE = 3;
+    const GRACE = 2;
     const { rowCount } = await pool.query(`
       UPDATE shops
          SET subscription_status = 'expired',
@@ -167,8 +167,8 @@ async function runExpiredCleanup() {
     // Buscar shops que deben cancelarse. Dos casos:
     //   1. Ya marcados como 'expired' con expired_at registrado hace >30 días
     //   2. Nunca volvieron a entrar (status sigue en trial/active) pero
-    //      trial_ends_at (+ 3 días de gracia si era paga) + 30 días ya pasaron
-    const GRACE = 3;
+    //      trial_ends_at (+ 2 días de gracia si era paga) + 30 días ya pasaron
+    const GRACE = 2;
     const { rows } = await pool.query(
       `SELECT id, email FROM shops
        WHERE (is_test IS NULL OR is_test = FALSE)

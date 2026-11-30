@@ -58,9 +58,9 @@ module.exports = async function paywall(req, res, next) {
     // Cuentas test siempre tienen acceso
     if (shop.is_test || shop.plan === 'test') return next();
 
-    // Gracia de 3 días solo para suscripciones pagas (dar tiempo a renovar). El trial no tiene
+    // Gracia de 2 días solo para suscripciones pagas (dar tiempo a renovar). El trial no tiene
     // gracia: termina el día que dice.
-    const GRACE_DAYS = 3;
+    const GRACE_DAYS = 2;
 
     // Verificar trial
     if (shop.subscription_status === 'trial') {
