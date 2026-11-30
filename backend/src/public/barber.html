@@ -1185,13 +1185,17 @@ async function confirmPayment(apptId) {
 // ── Consumo de insumos por turno (si el local lo activó) ─────
 async function askSuppliesForAppt(apptId) {
   try {
-    const { enabled } = await api('GET', '/products/supplies-setting');
-    if (!enabled) return;
+    // Consumo fijado de los servicios del turno + si el local pregunta siempre
+    const sug = await api('GET', `/products/consume-suggestion?appointment_id=${encodeURIComponent(apptId)}`);
+    const items = sug?.items || [];
+    if (!items.length && !sug?.ask_always) return;
     const all = await api('GET', '/products');
     _barberInsumos = all.filter(p => p.kind === 'insumo');
     if (!_barberInsumos.length) return;
+    const prefill = {};
+    items.forEach(it => { prefill[it.product_id] = it.cantidad; });
     setTimeout(() => window.FiloSupplies?.open({
-      apptId, insumos: _barberInsumos, api,
+      apptId, insumos: _barberInsumos, api, prefill,
       onSaved: (r) => showToast('🧴 Insumos descontados: ' + (r?.used || []).map(u => `${u.nombre} −${u.cantidad}`).join(' · ')),
     }), 700);
   } catch (e) { console.warn('[insumos]', e); }
@@ -2171,7 +2175,7 @@ if (token && me?.is_barber) {
     </div>
   </div>
 </div>
-<script src="/pwa-install.js?v=5" defer></script><script src="/supplies-popup.js?v=1" defer></script><script src="/filo-select.js?v=2" defer></script>
+<script src="/pwa-install.js?v=5" defer></script><script src="/supplies-popup.js?v=2" defer></script><script src="/filo-select.js?v=2" defer></script>
 <script src="/image-prep.js?v=1"></script>
 <script src="/forgot-password.js"></script>
 <script src="/ui-icons.js?v=3" defer></script>

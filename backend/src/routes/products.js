@@ -5,6 +5,10 @@ const { getShopTz, shopDate } = require('../db/shopTz');
 const { computeDayClose, saveDayClose } = require('../services/cashMath');
 
 const normKind = (k) => (k === 'insumo' ? 'insumo' : 'producto');
+// El stock acepta decimales (hasta 3): los insumos se gastan de a poco (0,05 frasco de gel)
+const toQty = (v) => { const n = Math.round((parseFloat(String(v ?? '').replace(',', '.')) || 0) * 1000) / 1000; return n; };
+// NUMERIC llega como texto desde Postgres: se devuelve como número
+const normProduct = (r) => r ? { ...r, stock: toQty(r.stock), stock_min: toQty(r.stock_min) } : r;
 
 // ── GET /api/products — listar productos activos ───────────────────────────
 router.get('/', auth, async (req, res) => {
@@ -17,7 +21,7 @@ router.get('/', auth, async (req, res) => {
        ORDER BY categoria, nombre`,
       [shopId]
     );
-    res.json(result.rows);
+    res.json(result.rows.map(normProduct));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -103,7 +107,7 @@ router.delete('/ventas/:id', auth, async (req, res) => {
         [qty, v.product_id, shopId]
       );
       if (inc.rows.length) {
-        stockRestante = parseInt(inc.rows[0].stock);
+        stockRestante = toQty(inc.rows[0].stock);
         await db.query(
           `INSERT INTO product_stock_movements
              (shop_id, product_id, tipo, cantidad, stock_antes, stock_despues, nota)
@@ -151,6 +155,79 @@ router.put('/supplies-setting', auth, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Consumo fijado por servicio ("receta") ─────────────────────────────────
+// GET /api/products/service-supplies — { [service_id]: [{ product_id, cantidad }] } del local
+router.get('/service-supplies', auth, async (req, res) => {
+  const shopId = req.isBarber && req.parentShopId ? req.parentShopId : req.shopId;
+  try {
+    const r = await pool.query(
+      `SELECT ss.service_id, ss.product_id, ss.cantidad FROM service_supplies ss
+         JOIN products p ON p.id = ss.product_id AND p.active = TRUE
+        WHERE ss.shop_id = $1 ORDER BY ss.service_id, p.nombre`, [shopId]);
+    const map = {};
+    r.rows.forEach(x => { (map[x.service_id] = map[x.service_id] || []).push({ product_id: x.product_id, cantidad: toQty(x.cantidad) }); });
+    res.json(map);
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// PUT /api/products/service-supplies/:serviceId — { items: [{ product_id, cantidad }] } reemplaza la receta
+router.put('/service-supplies/:serviceId', auth, async (req, res) => {
+  if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede hacer esto' });
+  const serviceId = parseInt(req.params.serviceId);
+  const raw = Array.isArray(req.body?.items) ? req.body.items : [];
+  const qtyById = new Map();
+  for (const it of raw.slice(0, 50)) {
+    const id = parseInt(it?.product_id), qty = toQty(it?.cantidad);
+    if (id > 0 && qty > 0) qtyById.set(id, qty);
+  }
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    const svc = await db.query('SELECT id FROM services WHERE id=$1 AND shop_id=$2', [serviceId, req.shopId]);
+    if (!svc.rows.length) { await db.query('ROLLBACK'); return res.status(404).json({ error: 'Servicio no encontrado' }); }
+    const ids = [...qtyById.keys()];
+    if (ids.length) {
+      const ok = await db.query(`SELECT id FROM products WHERE id = ANY($1::int[]) AND shop_id=$2 AND active=TRUE AND kind='insumo'`, [ids, req.shopId]);
+      if (ok.rows.length !== ids.length) { await db.query('ROLLBACK'); return res.status(400).json({ error: 'Algún insumo no existe o no es un insumo' }); }
+    }
+    await db.query('DELETE FROM service_supplies WHERE service_id=$1 AND shop_id=$2', [serviceId, req.shopId]);
+    for (const [id, qty] of qtyById) {
+      await db.query('INSERT INTO service_supplies (service_id, product_id, shop_id, cantidad) VALUES ($1,$2,$3,$4)', [serviceId, id, req.shopId, qty]);
+    }
+    await db.query('COMMIT');
+    res.json({ ok: true, items: [...qtyById].map(([product_id, cantidad]) => ({ product_id, cantidad })) });
+  } catch(e) {
+    await db.query('ROLLBACK').catch(() => {});
+    res.status(500).json({ error: e.message });
+  } finally { db.release(); }
+});
+
+// GET /api/products/consume-suggestion?appointment_id=X — cantidades sugeridas para la ventana de insumos:
+// la suma de las recetas de los servicios del turno. También dice si el local pregunta siempre.
+router.get('/consume-suggestion', auth, async (req, res) => {
+  const isBarber = req.isBarber && req.parentShopId;
+  const shopId   = isBarber ? req.parentShopId : req.shopId;
+  const apptId   = parseInt(req.query.appointment_id);
+  if (!(apptId > 0)) return res.status(400).json({ error: 'Falta el turno' });
+  try {
+    const a = await pool.query('SELECT service_id, service_ids FROM appointments WHERE id=$1 AND shop_id=$2', [apptId, shopId]);
+    if (!a.rows.length) return res.status(404).json({ error: 'Turno no encontrado' });
+    const row = a.rows[0];
+    const svcIds = (Array.isArray(row.service_ids) && row.service_ids.length ? row.service_ids : [row.service_id]).filter(Boolean);
+    const sh = await pool.query('SELECT supplies_per_appt FROM shops WHERE id=$1', [shopId]);
+    let items = [];
+    if (svcIds.length) {
+      const r = await pool.query(
+        `SELECT ss.product_id, SUM(ss.cantidad) AS cantidad FROM service_supplies ss
+           JOIN products p ON p.id = ss.product_id AND p.active = TRUE AND p.kind = 'insumo'
+           JOIN unnest($1::int[]) AS u(sid) ON u.sid = ss.service_id
+          WHERE ss.shop_id = $2 GROUP BY ss.product_id`, [svcIds, shopId]);
+      items = r.rows.map(x => ({ product_id: x.product_id, cantidad: toQty(x.cantidad) }));
+    }
+    res.json({ items, ask_always: !!sh.rows[0]?.supplies_per_appt });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 // POST /api/products/consume — { appointment_id, items: [{ product_id, cantidad }] }
 // Descuenta del stock los insumos usados en un turno ya completado. No toca la caja:
 // el gasto se registra cuando se carga el stock (entrada con precio de costo).
@@ -164,9 +241,9 @@ router.post('/consume', auth, async (req, res) => {
   // Juntar repetidos y descartar cantidades vacías
   const qtyById = new Map();
   for (const it of raw.slice(0, 100)) {
-    const id = parseInt(it?.product_id), qty = parseInt(it?.cantidad);
+    const id = parseInt(it?.product_id), qty = toQty(it?.cantidad);
     if (!(id > 0) || !(qty > 0)) continue;
-    qtyById.set(id, (qtyById.get(id) || 0) + qty);
+    qtyById.set(id, toQty((qtyById.get(id) || 0) + qty));
   }
   if (!qtyById.size) return res.status(400).json({ error: 'Cargá al menos un insumo con cantidad' });
 
@@ -199,14 +276,14 @@ router.post('/consume', auth, async (req, res) => {
         await db.query('ROLLBACK');
         const c = cur.rows[0];
         if (!c || !c.active || c.kind !== 'insumo') return res.status(404).json({ error: 'Insumo no encontrado' });
-        return res.status(400).json({ error: `No alcanza el stock de ${c.nombre}. Disponible: ${c.stock}` });
+        return res.status(400).json({ error: `No alcanza el stock de ${c.nombre}. Disponible: ${toQty(c.stock).toLocaleString('es-AR')}` });
       }
-      const after = parseInt(dec.rows[0].stock);
+      const after = toQty(dec.rows[0].stock);
       await db.query(
         `INSERT INTO product_stock_movements
            (shop_id, product_id, tipo, cantidad, stock_antes, stock_despues, nota, appointment_id)
          VALUES ($1,$2,'salida',$3,$4,$5,$6,$7)`,
-        [shopId, id, qty, after + qty, after,
+        [shopId, id, qty, toQty(after + qty), after,
          ('Usado en turno' + (a.client_name ? ' de ' + a.client_name : '')).slice(0, 250), apptId]
       );
       used.push({ product_id: id, nombre: dec.rows[0].nombre, unidad: dec.rows[0].unidad, cantidad: qty, stock_restante: after });
@@ -231,18 +308,18 @@ router.post('/', auth, async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        RETURNING *`,
       [req.shopId, nombre, categoria||'otros', unidad||'unidad',
-       precio_costo||0, kind === 'insumo' ? 0 : (precio_venta||0), stock||0, stock_min||3, descripcion||null, kind]
+       precio_costo||0, kind === 'insumo' ? 0 : (precio_venta||0), toQty(stock), stock_min != null && stock_min !== '' ? toQty(stock_min) : 3, descripcion||null, kind]
     );
     // Registrar movimiento inicial si hay stock
-    if (parseInt(stock) > 0) {
+    if (toQty(stock) > 0) {
       await pool.query(
         `INSERT INTO product_stock_movements
            (shop_id, product_id, tipo, cantidad, stock_antes, stock_despues, nota)
          VALUES ($1,$2,'entrada',$3,0,$3,'Stock inicial')`,
-        [req.shopId, result.rows[0].id, parseInt(stock)]
+        [req.shopId, result.rows[0].id, toQty(stock)]
       );
     }
-    res.json(result.rows[0]);
+    res.json(normProduct(result.rows[0]));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -273,17 +350,17 @@ router.put('/:id', auth, async (req, res) => {
       [nombre||null, categoria||null, unidad||null,
        precio_costo!=null?precio_costo:null,
        isInsumo ? 0 : (precio_venta!=null?precio_venta:null),
-       stock!=null?parseInt(stock):null,
-       stock_min!=null?parseInt(stock_min):null,
+       stock!=null&&stock!==''?toQty(stock):null,
+       stock_min!=null&&stock_min!==''?toQty(stock_min):null,
        descripcion!=null?descripcion:null,
        req.params.id, req.shopId]
     );
 
     // Registrar ajuste si el stock cambió
-    const stockAntes  = parseInt(prev.rows[0].stock);
-    const stockDespues = stock != null ? parseInt(stock) : stockAntes;
+    const stockAntes  = toQty(prev.rows[0].stock);
+    const stockDespues = stock != null && stock !== '' ? toQty(stock) : stockAntes;
     if (stockDespues !== stockAntes) {
-      const diff = stockDespues - stockAntes;
+      const diff = toQty(stockDespues - stockAntes);
       await pool.query(
         `INSERT INTO product_stock_movements
            (shop_id, product_id, tipo, cantidad, stock_antes, stock_despues, nota)
@@ -292,7 +369,7 @@ router.put('/:id', auth, async (req, res) => {
       );
     }
 
-    res.json(result.rows[0]);
+    res.json(normProduct(result.rows[0]));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -337,7 +414,7 @@ router.post('/:id/sell', auth, async (req, res) => {
     if (!prod.rows.length) return res.status(404).json({ error: 'Producto no encontrado' });
     const p = prod.rows[0];
     if (p.kind === 'insumo') return res.status(400).json({ error: 'Los insumos no se venden: se descuentan al completar un turno' });
-    if (qty > parseInt(p.stock)) {
+    if (qty > toQty(p.stock)) {
       return res.status(400).json({ error: `Stock insuficiente. Disponible: ${p.stock}` });
     }
 
@@ -387,7 +464,7 @@ router.post('/:id/sell', auth, async (req, res) => {
       await pool.query('DELETE FROM product_sales WHERE id=$1', [venta.rows[0].id]);
       return res.status(409).json({ error: 'Stock insuficiente (conflicto de concurrencia)' });
     }
-    const stockDespues = parseInt(dec.rows[0].stock);
+    const stockDespues = toQty(dec.rows[0].stock);
     const stockAntes   = stockDespues + qty;
 
     // Movimiento de stock
@@ -422,7 +499,7 @@ router.post('/:id/sell', auth, async (req, res) => {
 // ── POST /api/products/:id/stock — ajuste de stock ────────────────────────
 router.post('/:id/stock', auth, async (req, res) => {
   const { tipo, cantidad, nota, payment_method } = req.body;
-  const qty = parseInt(cantidad) || 0;
+  const qty = toQty(cantidad);
   const validTipos = ['entrada','salida','ajuste'];
   if (!validTipos.includes(tipo)) return res.status(400).json({ error: 'Tipo inválido' });
   if (qty < 0) return res.status(400).json({ error: 'La cantidad no puede ser negativa' });
@@ -433,15 +510,15 @@ router.post('/:id/stock', auth, async (req, res) => {
       [req.params.id, req.shopId]
     );
     if (!prod.rows.length) return res.status(404).json({ error: 'Producto no encontrado' });
-    const stockAntes = parseInt(prod.rows[0].stock);
+    const stockAntes = toQty(prod.rows[0].stock);
     const prodNombre = prod.rows[0].nombre;
     const precioCosto = parseFloat(prod.rows[0].precio_costo) || 0;
 
     let stockDespues;
-    if (tipo === 'entrada') stockDespues = stockAntes + qty;
+    if (tipo === 'entrada') stockDespues = toQty(stockAntes + qty);
     else if (tipo === 'salida') {
       if (qty > stockAntes) return res.status(400).json({ error: 'Stock insuficiente' });
-      stockDespues = stockAntes - qty;
+      stockDespues = toQty(stockAntes - qty);
     } else {
       // ajuste manual — qty es el nuevo valor absoluto
       stockDespues = qty;

@@ -1,8 +1,12 @@
 // FILO — ventana "¿Usaste algún insumo?" que aparece al completar un turno.
 // La usan el CRM y el panel del barbero:
-//   FiloSupplies.open({ apptId, insumos, api, onSaved(result), onError(msg) })
+//   FiloSupplies.open({ apptId, insumos, api, prefill, onSaved(result), onError(msg) })
+// `prefill` = { [product_id]: cantidad } con el consumo fijado de los servicios del turno (se puede corregir).
+// Las cantidades aceptan decimales (0,05 frasco de gel).
 // `api(method, path, body)` es el helper de cada página (lanza Error con el mensaje del servidor).
 (function () {
+  const num = (v) => Math.round((parseFloat(String(v ?? '').replace(',', '.')) || 0) * 1000) / 1000;
+  const fmt = (n) => num(n).toLocaleString('es-AR', { maximumFractionDigits: 3, useGrouping: false });
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -37,7 +41,11 @@
     document.head.appendChild(st);
   }
 
-  function open({ apptId, insumos, api, onSaved }) {
+  function open({ apptId, insumos, api, onSaved, prefill }) {
+    const pre = prefill || {};
+    const hasPre = Object.keys(pre).length > 0;
+    // Primero los que ya vienen cargados por el servicio
+    insumos = [...insumos].sort((a, b) => (pre[b.id] ? 1 : 0) - (pre[a.id] ? 1 : 0));
     injectCss();
     document.getElementById('supplies-popup')?.remove();
     const pop = document.createElement('div');
@@ -47,24 +55,24 @@
       <div class="supplies-modal" role="dialog" aria-modal="true" aria-labelledby="supplies-title">
         <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:4px">
           <div style="flex:1">
-            <div id="supplies-title" class="supplies-title">🧴 ¿Usaste algún insumo?</div>
-            <div class="supplies-sub">Cargá cuánto usaste en este turno y se descuenta del stock.</div>
+            <div id="supplies-title" class="supplies-title">${hasPre ? '🧴 Insumos de este turno' : '🧴 ¿Usaste algún insumo?'}</div>
+            <div class="supplies-sub">${hasPre ? 'Ya está cargado lo que usa este servicio. Corregí si usaste otra cantidad.' : 'Cargá cuánto usaste en este turno y se descuenta del stock.'}</div>
           </div>
           <button type="button" class="supplies-x" data-close aria-label="Cerrar">×</button>
         </div>
         <input type="search" class="supplies-search" placeholder="Buscar insumo..." ${insumos.length > 6 ? '' : 'hidden'}>
         <div class="supplies-list">
           ${insumos.map((p) => {
-            const stock = parseInt(p.stock || 0);
+            const stock = num(p.stock);
             const u = p.unidad && p.unidad !== 'unidad' ? p.unidad : 'u.';
             return `<div class="supplies-row" data-id="${parseInt(p.id)}" data-name="${esc((p.nombre || '').toLowerCase())}" data-max="${Math.max(stock, 0)}">
               <div style="flex:1;min-width:0">
                 <div class="supplies-name">${esc(p.nombre)}</div>
-                <div class="supplies-stock ${stock <= 0 ? 'none' : ''}">Stock: ${stock} ${esc(u)}</div>
+                <div class="supplies-stock ${stock <= 0 ? 'none' : ''}">Stock: ${fmt(stock)} ${esc(u)}</div>
               </div>
               <div class="supplies-stepper">
                 <button type="button" data-step="-1" aria-label="Menos">−</button>
-                <input type="number" inputmode="numeric" min="0" step="1" value="0" aria-label="Cantidad de ${esc(p.nombre)}">
+                <input type="text" inputmode="decimal" value="${pre[p.id] ? fmt(pre[p.id]) : '0'}" aria-label="Cantidad de ${esc(p.nombre)}">
                 <button type="button" data-step="1" aria-label="Más">+</button>
               </div>
             </div>`;
@@ -72,7 +80,7 @@
         </div>
         <div class="supplies-error" aria-live="polite"></div>
         <button type="button" class="supplies-save" disabled>Descontar del stock</button>
-        <button type="button" class="supplies-skip" data-close>No usé insumos</button>
+        <button type="button" class="supplies-skip" data-close>${hasPre ? 'No descontar nada' : 'No usé insumos'}</button>
       </div>`;
 
     const $ = (sel) => pop.querySelector(sel);
@@ -80,14 +88,14 @@
     const close = () => pop.remove();
     const items = () => rows().map((r) => ({
       product_id: parseInt(r.dataset.id),
-      cantidad: parseInt(r.querySelector('input').value) || 0,
+      cantidad: num(r.querySelector('input').value),
     })).filter((it) => it.cantidad > 0);
 
     function refresh() {
       let over = false;
       rows().forEach((r) => {
-        const q = parseInt(r.querySelector('input').value) || 0;
-        const isOver = q > parseInt(r.dataset.max);
+        const q = num(r.querySelector('input').value);
+        const isOver = q > num(r.dataset.max);
         r.classList.toggle('on', q > 0);
         r.classList.toggle('over', isOver);
         if (isOver) over = true;
@@ -104,7 +112,7 @@
       const step = e.target.closest('[data-step]');
       if (step) {
         const input = step.parentElement.querySelector('input');
-        input.value = Math.max(0, (parseInt(input.value) || 0) + parseInt(step.dataset.step));
+        input.value = fmt(Math.max(0, num(input.value) + parseInt(step.dataset.step)));
         refresh();
       }
     });
@@ -139,6 +147,7 @@
     });
 
     document.body.appendChild(pop);
+    refresh();
   }
 
   window.FiloSupplies = { open };

@@ -2341,6 +2341,16 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .supplies-toggle input:checked + .supplies-switch{background:var(--yellow);border-color:var(--yellow)}
 .supplies-toggle input:checked + .supplies-switch::after{transform:translateX(20px);background:#000d1f}
 .supplies-toggle input:focus-visible + .supplies-switch{outline:2px solid var(--yellow);outline-offset:2px}
+
+/* Insumos que usa un servicio (receta) */
+.svc-sup-list{display:flex;flex-direction:column;gap:8px}
+.svc-sup-row{display:grid;grid-template-columns:1fr 96px auto 36px;gap:8px;align-items:center}
+.svc-sup-row select,.svc-sup-row input{margin:0}
+.svc-sup-row .u{font-size:12px;color:var(--gray);white-space:nowrap;min-width:34px}
+.svc-sup-row .x{width:36px;height:40px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);font-size:18px;cursor:pointer}
+.svc-sup-add{margin-top:8px;background:transparent;border:1px dashed rgba(255,209,0,.45);color:var(--yellow,#FFD100);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;width:100%}
+.svc-sup-hint{font-size:11px;color:var(--gray);margin-top:6px;line-height:1.4}
+.svc-sup-empty{font-size:12px;color:var(--gray);padding:6px 0}
 </style>
 <link rel="stylesheet" href="/ui-fx.css?v=6">
 </head>
@@ -4399,7 +4409,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           </div>
           <div id="cfg-services-body" style="display:none;padding:0 22px 18px">
             <div id="services-list" style="margin-bottom:16px"></div>
-            <button class="btn-motor secondary" onclick="openModal('modal-servicio')">+ Agregar servicio</button>
+            <button class="btn-motor secondary" onclick="openNewServiceModal()">+ Agregar servicio</button>
           </div>
         </div>
 
@@ -5005,6 +5015,12 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           Si lo dejás vacío, se usa la comisión del barbero configurada en <strong>Configuración</strong>.
         </div>
       </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>🧴 Insumos que usa <span style="font-weight:400;font-size:11px;color:var(--gray)">— opcional</span></label>
+        <div class="svc-sup-list" id="svc-supplies"></div>
+        <button type="button" class="svc-sup-add" onclick="svcSupAdd('svc')">+ Agregar insumo</button>
+        <div class="svc-sup-hint" id="svc-supplies-hint">Al cobrar este servicio, la ventana de insumos aparece con estas cantidades ya cargadas. Se pueden usar decimales (ej. 0,05 de un frasco).</div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn-modal-primary" onclick="createService()">✅ Guardar servicio</button>
@@ -5157,6 +5173,12 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div style="font-size:11px;color:var(--gray);margin-top:4px;line-height:1.4">
           Si lo dejás vacío, se usa la comisión del barbero configurada en <strong>Configuración</strong>.
         </div>
+      </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>🧴 Insumos que usa <span style="font-weight:400;font-size:11px;color:var(--gray)">— opcional</span></label>
+        <div class="svc-sup-list" id="edit-s-supplies"></div>
+        <button type="button" class="svc-sup-add" onclick="svcSupAdd('edit-s')">+ Agregar insumo</button>
+        <div class="svc-sup-hint" id="edit-s-supplies-hint">Al cobrar este servicio, la ventana de insumos aparece con estas cantidades ya cargadas. Se pueden usar decimales (ej. 0,05 de un frasco).</div>
       </div>
     </div>
     <div class="modal-actions">
@@ -8835,6 +8857,7 @@ async function createService() {
   const commissionRaw = document.getElementById('svc-commission')?.value;
   const commission_pct = commissionRaw === '' || commissionRaw == null ? null : parseInt(commissionRaw);
   if (!name || !price) return showToast('⚠️', 'Nombre y precio son obligatorios', '');
+  const supItems = svcSupRead('svc');
   closeModal('modal-servicio');
   showToast('✅', 'Servicio guardado', name);
   // Agregar al DOM al instante con datos temporales
@@ -8851,7 +8874,13 @@ async function createService() {
       </div>`);
   }
   try {
-    await api('POST', '/settings/services', { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct });
+    const created = await api('POST', '/settings/services', { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct });
+    if (created?.id && supItems.length) {
+      try {
+        const r = await api('PUT', `/products/service-supplies/${created.id}`, { items: supItems });
+        if (_svcSupMap) _svcSupMap[created.id] = r.items || supItems;
+      } catch (e2) { showToast('⚠️', 'El servicio se guardó, pero no los insumos', e2.message); }
+    }
     loadServices();
   } catch (e) {
     showToast('❌', 'Error', e.message);
@@ -12981,6 +13010,77 @@ async function saveEditAppt() {
   } catch(e) { showToast('❌', 'Error', e.message); }
 }
 
+
+// ─── INSUMOS QUE USA CADA SERVICIO (receta) ───
+let _svcSupMap = null;   // { [service_id]: [{ product_id, cantidad }] }
+const supNum = (v) => Math.round((parseFloat(String(v ?? '').replace(',', '.')) || 0) * 1000) / 1000;
+const supFmt = (n) => supNum(n).toLocaleString('es-AR', { maximumFractionDigits: 3, useGrouping: false });
+async function svcSupEnsure() {
+  if (!_productos.length) { try { _productos = await api('GET', '/products'); } catch(_) {} }
+  if (!_svcSupMap) { try { _svcSupMap = await api('GET', '/products/service-supplies'); } catch(_) { _svcSupMap = {}; } }
+}
+function svcSupInsumos() { return _productos.filter(p => prodKind(p) === 'insumo'); }
+function svcSupRowHtml(insumos, it) {
+  const opts = insumos.map(p => `<option value="${p.id}" ${it && +it.product_id === p.id ? 'selected' : ''}>${escHtml(p.nombre)}</option>`).join('');
+  const sel = insumos.find(p => it && +it.product_id === p.id) || insumos[0];
+  const u = sel?.unidad && sel.unidad !== 'unidad' ? sel.unidad : 'u.';
+  return `<div class="svc-sup-row">
+    <select onchange="svcSupUnit(this)">${opts}</select>
+    <input type="text" inputmode="decimal" placeholder="Cant." value="${it ? supFmt(it.cantidad) : '1'}">
+    <span class="u">${escHtml(u)}</span>
+    <button type="button" class="x" aria-label="Quitar" onclick="this.closest('.svc-sup-row').remove()">×</button>
+  </div>`;
+}
+function svcSupUnit(sel) {
+  const p = _productos.find(x => x.id === parseInt(sel.value));
+  const u = p?.unidad && p.unidad !== 'unidad' ? p.unidad : 'u.';
+  const el = sel.closest('.svc-sup-row')?.querySelector('.u');
+  if (el) el.textContent = u;
+}
+function svcSupRender(prefix, items) {
+  const box = document.getElementById(prefix + '-supplies');
+  if (!box) return;
+  const insumos = svcSupInsumos();
+  const addBtn = box.parentElement.querySelector('.svc-sup-add');
+  if (!insumos.length) {
+    box.innerHTML = '<div class="svc-sup-empty">Todavía no cargaste insumos. Cargalos en <strong>Productos › + Insumo</strong> y después elegí cuáles usa este servicio.</div>';
+    if (addBtn) addBtn.style.display = 'none';
+    return;
+  }
+  if (addBtn) addBtn.style.display = '';
+  box.innerHTML = (items || []).map(it => svcSupRowHtml(insumos, it)).join('');
+}
+function svcSupAdd(prefix) {
+  const box = document.getElementById(prefix + '-supplies');
+  const insumos = svcSupInsumos();
+  if (!box || !insumos.length) return;
+  // Proponer un insumo que todavía no esté en la lista
+  const used = [...box.querySelectorAll('select')].map(s => parseInt(s.value));
+  const next = insumos.find(p => !used.includes(p.id)) || insumos[0];
+  box.insertAdjacentHTML('beforeend', svcSupRowHtml(insumos, { product_id: next.id, cantidad: 1 }));
+}
+function svcSupRead(prefix) {
+  const out = new Map();
+  document.querySelectorAll(`#${prefix}-supplies .svc-sup-row`).forEach(r => {
+    const id = parseInt(r.querySelector('select').value), q = supNum(r.querySelector('input').value);
+    if (id > 0 && q > 0) out.set(id, supNum((out.get(id) || 0) + q));
+  });
+  return [...out].map(([product_id, cantidad]) => ({ product_id, cantidad }));
+}
+async function svcSupSave(serviceId, prefix) {
+  const items = svcSupRead(prefix);
+  const prev = (_svcSupMap || {})[serviceId] || [];
+  if (!items.length && !prev.length) return;
+  const r = await api('PUT', `/products/service-supplies/${serviceId}`, { items });
+  if (_svcSupMap) _svcSupMap[serviceId] = r.items || items;
+}
+async function openNewServiceModal() {
+  openModal('modal-servicio');
+  svcSupRender('svc', []);
+  await svcSupEnsure();
+  svcSupRender('svc', []);
+}
+
 // ─── EDITAR SERVICIO ───
 function editServiceById(id) {
   const s = services.find(x => x.id === id);
@@ -12993,6 +13093,10 @@ function editServiceById(id) {
   const commEl = document.getElementById('edit-s-commission');
   if (commEl) commEl.value = (s.commission_pct !== null && s.commission_pct !== undefined) ? s.commission_pct : '';
   openModal('modal-edit-servicio');
+  svcSupRender('edit-s', (_svcSupMap || {})[s.id] || []);
+  svcSupEnsure().then(() => {
+    if (document.getElementById('edit-s-id').value == s.id) svcSupRender('edit-s', (_svcSupMap || {})[s.id] || []);
+  });
 }
 
 async function saveEditService() {
@@ -13006,6 +13110,7 @@ async function saveEditService() {
   if (!name || !price) return showToast('⚠️', 'Nombre y precio son obligatorios', '');
   try {
     await api('PUT', `/settings/services/${id}`, { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct });
+    await svcSupSave(parseInt(id), 'edit-s');
     closeModal('modal-edit-servicio');
     showToast('✅', 'Servicio actualizado', name);
     loadServices();
@@ -13770,8 +13875,8 @@ function renderDashProdPanel() {
   const doRender = (prods) => {
     // Stats
     if (statsEl) {
-      const sinStock = prods.filter(p => parseInt(p.stock||0) <= 0).length;
-      const alertas  = prods.filter(p => parseInt(p.stock||0) > 0 && parseInt(p.stock||0) <= parseInt(p.stock_min||5)).length;
+      const sinStock = prods.filter(p => parseFloat(p.stock||0) <= 0).length;
+      const alertas  = prods.filter(p => parseFloat(p.stock||0) > 0 && parseFloat(p.stock||0) <= parseFloat(p.stock_min||5)).length;
       const warn = sinStock + alertas;
       statsEl.innerHTML = `
         <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:7px;padding:6px 12px;font-size:12px">
@@ -13791,7 +13896,7 @@ function renderDashProdPanel() {
     }
 
     listEl.innerHTML = lista.map(p => {
-      const stock = parseInt(p.stock || 0), sm = parseInt(p.stock_min || 5);
+      const stock = parseFloat(p.stock || 0), sm = parseFloat(p.stock_min || 5);
       const sinS = stock <= 0, bajo = stock > 0 && stock <= sm;
       const col   = sinS ? 'var(--red)' : bajo ? 'var(--orange)' : 'var(--green)';
       const borde = sinS ? 'rgba(255,67,67,.15)' : bajo ? 'rgba(255,145,0,.15)' : 'rgba(255,255,255,.06)';
@@ -13806,7 +13911,7 @@ function renderDashProdPanel() {
           <div style="font-size:11px;color:var(--gray);margin-top:2px">${fmt(p.precio_venta)} venta · ${fmt(p.precio_costo)} costo</div>
         </div>
         <div style="text-align:center;min-width:36px;flex-shrink:0">
-          <div style="font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:${col};line-height:1">${stock}</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:${col};line-height:1">${supFmt(stock)}</div>
           <div style="font-size:9px;color:var(--gray)">${p.unidad||'u'}</div>
         </div>
         <div class="dprod-acts">
@@ -15523,9 +15628,9 @@ async function loadProductos() {
 function renderProdStatsCfg() {
   const el = document.getElementById('prod-stats-cfg');
   if (!el) return;
-  const sinStock = _productos.filter(p => parseInt(p.stock||0) <= 0).length;
-  const alertas  = _productos.filter(p => parseInt(p.stock||0) > 0 && parseInt(p.stock||0) <= parseInt(p.stock_min||0)).length;
-  const valor    = _productos.reduce((s,p) => s + parseFloat(p.precio_costo||0)*parseInt(p.stock||0), 0);
+  const sinStock = _productos.filter(p => parseFloat(p.stock||0) <= 0).length;
+  const alertas  = _productos.filter(p => parseFloat(p.stock||0) > 0 && parseFloat(p.stock||0) <= parseFloat(p.stock_min||0)).length;
+  const valor    = _productos.reduce((s,p) => s + parseFloat(p.precio_costo||0)*parseFloat(p.stock||0), 0);
   const fmt = v => '$' + parseFloat(v||0).toLocaleString('es-AR');
   const warn = alertas + sinStock > 0;
   el.innerHTML =
@@ -15552,8 +15657,8 @@ function renderDashProductos(ventas) {
 
   // Cargar productos si no están en memoria
   const render = (prods) => {
-    const sinStock = prods.filter(p => parseInt(p.stock||0) <= 0).length;
-    const alertas  = prods.filter(p => parseInt(p.stock||0) > 0 && parseInt(p.stock||0) <= parseInt(p.stock_min||0)).length;
+    const sinStock = prods.filter(p => parseFloat(p.stock||0) <= 0).length;
+    const alertas  = prods.filter(p => parseFloat(p.stock||0) > 0 && parseFloat(p.stock||0) <= parseFloat(p.stock_min||0)).length;
     const warnCount = sinStock + alertas;
     const totalVentas = ventas.reduce((s,v) => s + parseFloat(v.total_price||0), 0);
 
@@ -15575,7 +15680,7 @@ function renderDashProductos(ventas) {
     if (prods.length) {
       html += `<div style="margin-bottom:12px"><div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--gray);margin-bottom:8px">Stock actual</div>`;
       prods.slice(0,5).forEach(p => {
-        const stock=parseInt(p.stock||0), sm=parseInt(p.stock_min||0);
+        const stock=parseFloat(p.stock||0), sm=parseFloat(p.stock_min||0);
         const sinS=stock<=0, bajo=stock>0&&stock<=sm;
         const col=sinS?'var(--red)':bajo?'var(--orange)':'var(--green)';
         html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)">
@@ -15584,7 +15689,7 @@ function renderDashProductos(ventas) {
             <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(p.nombre)}</div>
             <div style="font-size:10px;color:var(--gray)">${p.precio_venta?fmt(p.precio_venta):''}</div>
           </div>
-          <div style="font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;color:${col};min-width:28px;text-align:right">${stock}</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;color:${col};min-width:28px;text-align:right">${supFmt(stock)}</div>
           <div style="display:flex;gap:4px">
             <button onclick="openVentaProducto(${p.id},${jsArg(p.nombre)},${p.precio_venta},${stock})" title="Vender"
               style="background:rgba(0,200,117,.12);border:1px solid rgba(0,200,117,.25);color:var(--green);width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center">💰</button>
@@ -15636,7 +15741,7 @@ function renderProductosCfg() {
   if (!lista.length) { el.innerHTML=`<div style="text-align:center;padding:28px 0;color:var(--gray);font-size:13px">${kind==='insumo'?'Sin insumos':'Sin productos'}${q||cat?' — probá otra búsqueda':''}</div>`; return; }
   el.innerHTML = lista.map(p => {
     const isIns = prodKind(p) === 'insumo';
-    const stock=parseInt(p.stock||0), sm=parseInt(p.stock_min||0);
+    const stock=parseFloat(p.stock||0), sm=parseFloat(p.stock_min||0);
     const sinS=stock<=0, bajo=stock>0&&stock<=sm;
     const col=sinS?'var(--red)':bajo?'var(--orange)':'var(--green)';
     const borde=sinS?'rgba(255,67,67,.18)':bajo?'rgba(255,145,0,.18)':'rgba(255,255,255,.07)';
@@ -15656,7 +15761,7 @@ function renderProductosCfg() {
         </div>
       </div>
       <div style="text-align:center;min-width:46px;flex-shrink:0">
-        <div style="font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;color:${col}">${stock}</div>
+        <div style="font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;color:${col}">${supFmt(stock)}</div>
         <div style="font-size:9px;color:var(--gray)">${p.unidad||'u'}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
@@ -15746,7 +15851,7 @@ function calcProdMargen() {
 async function saveProducto() {
   const id=document.getElementById('prod-edit-id').value;
   const kind=document.getElementById('prod-kind').value==='insumo'?'insumo':'producto';
-  const body={ kind, nombre:document.getElementById('prod-nombre').value.trim(), categoria:document.getElementById('prod-categoria').value, unidad:document.getElementById('prod-unidad').value, precio_costo:parseFloat(document.getElementById('prod-costo').value||0), precio_venta:parseFloat(document.getElementById('prod-precio').value||0), stock:parseInt(document.getElementById('prod-stock').value||0), stock_min:parseInt(document.getElementById('prod-stock-min').value||3), descripcion:document.getElementById('prod-descripcion').value.trim() };
+  const body={ kind, nombre:document.getElementById('prod-nombre').value.trim(), categoria:document.getElementById('prod-categoria').value, unidad:document.getElementById('prod-unidad').value, precio_costo:parseFloat(document.getElementById('prod-costo').value||0), precio_venta:parseFloat(document.getElementById('prod-precio').value||0), stock:supNum(document.getElementById('prod-stock').value||0), stock_min:supNum(document.getElementById('prod-stock-min').value||3), descripcion:document.getElementById('prod-descripcion').value.trim() };
   if (!body.nombre) return showToast('❌','Error','El nombre es obligatorio');
   try {
     if (kind === 'insumo') body.precio_venta = 0;
@@ -15884,7 +15989,7 @@ function openAjusteStock(id, nombre) {
 async function confirmarAjusteStock() {
   const id=document.getElementById('ajuste-prod-id').value;
   const tipo=document.getElementById('ajuste-tipo').value;
-  const cant=parseInt(document.getElementById('ajuste-cantidad').value||0);
+  const cant=supNum(document.getElementById('ajuste-cantidad').value||0);
   const nota=document.getElementById('ajuste-nota').value.trim();
   try {
     const payment_method = (tipo === 'entrada' && document.getElementById('ajuste-method')?.value) || undefined;
@@ -15936,13 +16041,17 @@ async function toggleSuppliesSetting(enabled) {
 async function askSuppliesForAppt(apptId) {
   if (currentShop?.is_barber) return;
   try {
-    const enabled = _suppliesEnabled === null ? await loadSuppliesSetting() : _suppliesEnabled;
-    if (!enabled) return;
+    // Consumo fijado de los servicios del turno + si el local pregunta siempre
+    const sug = await api('GET', `/products/consume-suggestion?appointment_id=${encodeURIComponent(apptId)}`);
+    const items = sug?.items || [];
+    if (!items.length && !sug?.ask_always) return;
     if (!_productos.length) _productos = await api('GET', '/products');
     const insumos = _productos.filter(p => prodKind(p) === 'insumo');
     if (!insumos.length) return;
+    const prefill = {};
+    items.forEach(it => { prefill[it.product_id] = it.cantidad; });
     // Que primero se vea el "¡Cobrado!"
-    setTimeout(() => window.FiloSupplies?.open({ apptId, insumos, api, onSaved: onSuppliesSaved }), 900);
+    setTimeout(() => window.FiloSupplies?.open({ apptId, insumos, api, prefill, onSaved: onSuppliesSaved }), 900);
   } catch(e) { console.warn('[insumos]', e); }
 }
 
@@ -15950,7 +16059,7 @@ function onSuppliesSaved(r) {
   const used = r?.used || [];
   const low = used.filter(u => {
     const p = _productos.find(x => x.id === u.product_id);
-    return p && u.stock_restante <= parseInt(p.stock_min || 0);
+    return p && u.stock_restante <= parseFloat(p.stock_min || 0);
   });
   showToast('🧴', 'Insumos descontados', low.length ? `⚠️ Stock bajo: ${low.map(u => u.nombre).join(', ')}` : used.map(u => `${u.nombre} −${u.cantidad}`).join(' · '));
   api('GET', '/products').then(list => {
@@ -16220,11 +16329,11 @@ async function bcmSave(id) {
       </div>
       <div class="form-field">
         <label>Stock actual</label>
-        <input type="number" id="prod-stock" placeholder="0" min="0" step="1">
+        <input type="number" id="prod-stock" placeholder="0" min="0" step="any">
       </div>
       <div class="form-field">
         <label>Stock mínimo (alerta)</label>
-        <input type="number" id="prod-stock-min" placeholder="3" min="0" step="1">
+        <input type="number" id="prod-stock-min" placeholder="3" min="0" step="any">
       </div>
       <div class="form-field" style="grid-column:1/-1">
         <label>Descripción (opcional)</label>
@@ -16307,7 +16416,7 @@ async function bcmSave(id) {
       </div>
       <div class="form-field" style="margin-bottom:0">
         <label>Cantidad</label>
-        <input type="number" id="ajuste-cantidad" value="1" min="0" step="1">
+        <input type="number" id="ajuste-cantidad" value="1" min="0" step="any">
       </div>
       <div class="form-field" id="ajuste-method-wrap" style="margin-bottom:0">
         <label>¿Con qué se pagó la compra?</label>
@@ -16992,7 +17101,7 @@ function openSecurePrompt({ title, label, type='text', pattern, placeholder }) {
 }
 </script>
 
-<script src="/pwa-install.js?v=5" defer></script><script src="/supplies-popup.js?v=1" defer></script><script src="/onboarding.js?v=6" defer></script>
+<script src="/pwa-install.js?v=5" defer></script><script src="/supplies-popup.js?v=2" defer></script><script src="/onboarding.js?v=6" defer></script>
 <script src="/filo-select.js?v=2" defer></script>
 <script src="/image-prep.js?v=1"></script>
 <script src="/forgot-password.js"></script>
@@ -17033,7 +17142,7 @@ function renderQuickSell() {
   if (!list.length) { box.innerHTML = '<div class="qs-empty">Sin resultados</div>'; return; }
   const fmt = v => '$' + parseFloat(v || 0).toLocaleString('es-AR');
   box.innerHTML = list.map(p => {
-    const stock = parseInt(p.stock || 0);
+    const stock = parseFloat(p.stock || 0);
     return `<button type="button" class="qs-item" ${stock <= 0 ? 'disabled' : ''} onclick="closeModal('modal-vender-rapido');openVentaProducto(${parseInt(p.id)},${jsArg(p.nombre)},${parseFloat(p.precio_venta || 0)},${stock})">
       <span class="qs-name">${escHtml(p.nombre)}</span>
       <span class="qs-stock">${stock > 0 ? stock + ' en stock' : 'Sin stock'}</span>

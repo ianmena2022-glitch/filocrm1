@@ -941,6 +941,11 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
          senaAmount, requiresSena ? 'pending' : null, senaExpiresAt]
       );
       appt = apptResult;
+      // Turno con varios servicios: se guardan todos (los insumos fijados de cada uno se suman al cobrarlo)
+      if (svcRows.length > 1) {
+        await pgClient.query('UPDATE appointments SET service_ids=$1 WHERE id=$2', [svcRows.map(x => x.id), appt.rows[0].id]);
+        appt.rows[0].service_ids = svcRows.map(x => x.id);
+      }
       // Marcar el turno pedido con "cualquier profesional" (suma el bonus de puntos al cobrarlo)
       if (anyBarber && shopData.allow_barber_choice && assignedBarberId) {
         await pgClient.query('UPDATE appointments SET any_barber=TRUE WHERE id=$1', [appt.rows[0].id]);
