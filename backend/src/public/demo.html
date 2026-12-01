@@ -34,24 +34,25 @@ button{font-family:inherit;cursor:pointer}
 
 /* Cuerpo */
 .body{flex:1;display:flex;min-height:0}
-.side{width:300px;flex:none;border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;background:linear-gradient(180deg,rgba(255,209,0,.03),transparent 40%)}
+.side{width:300px;flex:none;border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;scrollbar-width:none;background:linear-gradient(180deg,rgba(255,209,0,.03),transparent 40%)}
 .side h2{font:800 12px 'Barlow Condensed';letter-spacing:3px;text-transform:uppercase;color:var(--y);margin-bottom:4px}
 .side p.sub{font-size:12.5px;color:var(--g);line-height:1.45;margin-bottom:14px}
-.tree{display:flex;flex-direction:column;gap:6px}
-.node{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);color:#fff;border-radius:12px;padding:9px 10px;transition:border-color .15s,background .15s}
+.side::-webkit-scrollbar{display:none}
+.tree{display:flex;flex-direction:column;gap:5px}
+.node{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);color:#fff;border-radius:11px;padding:7px 10px;transition:border-color .15s,background .15s}
 .node:hover{border-color:rgba(255,209,0,.4)}
 .node.on{border-color:var(--y);background:rgba(255,209,0,.09);box-shadow:0 0 0 3px rgba(255,209,0,.08)}
-.node .ic{width:32px;height:32px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,.06)}
+.node .ic{width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,.06)}
 .node.l0 .ic{background:var(--y);color:var(--n)}
 .node .t{min-width:0}
 .node .t b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node .t span{display:block;font-size:11px;color:var(--g);text-transform:uppercase;letter-spacing:1px;font-weight:700}
-.kids{position:relative;margin-left:16px;padding-left:14px;display:flex;flex-direction:column;gap:6px}
+.kids{position:relative;margin-left:16px;padding-left:14px;display:flex;flex-direction:column;gap:5px}
 .kids::before{content:"";position:absolute;left:0;top:-6px;bottom:18px;width:2px;background:rgba(255,209,0,.25);border-radius:2px}
 .kids>.wrap>.node::before,.kids>.node::before{content:"";position:absolute;left:-14px;top:50%;width:12px;height:2px;background:rgba(255,209,0,.25)}
-.wrap{display:flex;flex-direction:column;gap:6px;position:relative}
+.wrap{display:flex;flex-direction:column;gap:5px;position:relative}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
-.plan-info{margin-top:18px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:12.5px;color:#c9d4e3;line-height:1.5}
+.plan-info{margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:12.5px;color:#c9d4e3;line-height:1.5}
 .plan-info b{color:#fff}
 
 /* Vista */
