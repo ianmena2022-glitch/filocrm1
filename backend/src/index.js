@@ -478,6 +478,11 @@ app.get('/app', (req, res) => {
   res.sendFile(path.join(publicDir, 'crm.html'));
 });
 
+// Demo interactiva pública: la app real con datos de ejemplo, sin servidor ni cambios guardados
+app.get('/demo', (req, res) => {
+  res.sendFile(path.join(publicDir, 'demo.html'));
+});
+
 // Página de conversión post-pago
 app.get('/gracias', (req, res) => {
   res.sendFile(path.join(publicDir, 'gracias.html'));

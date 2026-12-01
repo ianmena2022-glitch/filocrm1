@@ -261,6 +261,67 @@ Error generating stack: `+e.message+`
   }).catch(function () {});
 })();
 </script>
+<script>
+// Sección "Probá FILO por dentro": debajo de la portada, abre la demo interactiva de cada plan (/demo)
+(function () {
+  var HTML = '<section id="filo-demo-cta" aria-labelledby="fdc-title">' +
+    '<div class="fdc-in">' +
+      '<div class="fdc-kick"><i></i>Demo interactiva</div>' +
+      '<h2 id="fdc-title">Probá FILO <em>por dentro.</em></h2>' +
+      '<p class="fdc-sub">Entrá a la app real de cada plan con datos de ejemplo. Creá turnos, cobrá, vendé y mirá la caja: tocá todo, no se guarda nada.</p>' +
+      '<div class="fdc-grid">' +
+        card('starter', 'Starter', 'Barbería La Esquina', 'El dueño atiende solo', ['💈 Barbería']) +
+        card('staff', 'Staff', 'Barbería El Faro', 'Dueño + 3 barberos', ['💈 Barbería', '✂️ Joaco · Tania · Lautaro'], true) +
+        card('enterprise', 'Enterprise', 'Grupo Kings', '2 sucursales con su equipo', ['🏢 Grupo Kings', '💈 Palermo · Belgrano', '✂️ 4 barberos']) +
+      '</div>' +
+      '<div class="fdc-foot">Podés ver la app como dueño o como barbero, en compu o en celular.</div>' +
+    '</div></section>';
+  function card(plan, name, shop, desc, tree, hot) {
+    return '<a class="fdc-card' + (hot ? ' hot' : '') + '" href="/demo?plan=' + plan + '">' +
+      (hot ? '<span class="fdc-tag">Más elegido</span>' : '') +
+      '<div class="fdc-plan">' + name + '</div><div class="fdc-shop">' + shop + '</div><div class="fdc-desc">' + desc + '</div>' +
+      '<ul class="fdc-tree">' + tree.map(function (t, i) { return '<li style="--l:' + i + '">' + t + '</li>'; }).join('') + '</ul>' +
+      '<span class="fdc-btn">Abrir demo →</span></a>';
+  }
+  var CSS = '#filo-demo-cta{position:relative;z-index:11;padding:84px 6% 76px;background:radial-gradient(700px 380px at 50% 0%,rgba(255,209,0,.09),transparent 70%),#050d18;border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06);font-family:Barlow,sans-serif;color:#fff}' +
+    '#filo-demo-cta .fdc-in{max-width:1080px;margin:0 auto;text-align:center}' +
+    '#filo-demo-cta .fdc-kick{display:inline-flex;align-items:center;gap:9px;font:700 12px "Barlow Condensed",sans-serif;letter-spacing:3px;text-transform:uppercase;color:#FFD100;border:1px solid rgba(255,209,0,.3);border-radius:99px;padding:6px 14px}' +
+    '#filo-demo-cta .fdc-kick i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.15)}' +
+    '#filo-demo-cta h2{font:700 clamp(36px,5.5vw,64px)/1 Oswald,sans-serif;text-transform:uppercase;margin:18px 0 0;letter-spacing:-.5px}' +
+    '#filo-demo-cta h2 em{font-style:normal;color:#FFD100}' +
+    '#filo-demo-cta .fdc-sub{max-width:620px;margin:16px auto 0;color:#9fb0c6;font-size:17px;line-height:1.5}' +
+    '#filo-demo-cta .fdc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px;text-align:left}' +
+    '#filo-demo-cta .fdc-card{position:relative;display:flex;flex-direction:column;text-decoration:none;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:22px;transition:transform .2s,border-color .2s,box-shadow .2s}' +
+    '#filo-demo-cta .fdc-card:hover{transform:translateY(-4px);border-color:rgba(255,209,0,.5);box-shadow:0 20px 50px rgba(0,0,0,.4),0 0 40px rgba(255,209,0,.08)}' +
+    '#filo-demo-cta .fdc-card.hot{border-color:rgba(255,209,0,.45);background:linear-gradient(180deg,rgba(255,209,0,.08),rgba(255,255,255,.02))}' +
+    '#filo-demo-cta .fdc-tag{position:absolute;top:-11px;right:18px;background:#FFD100;color:#050d18;font:800 11px "Barlow Condensed",sans-serif;letter-spacing:1.5px;text-transform:uppercase;border-radius:99px;padding:4px 10px}' +
+    '#filo-demo-cta .fdc-plan{font:700 13px "Barlow Condensed",sans-serif;letter-spacing:3px;text-transform:uppercase;color:#FFD100}' +
+    '#filo-demo-cta .fdc-shop{font:700 24px Oswald,sans-serif;margin-top:6px}' +
+    '#filo-demo-cta .fdc-desc{color:#9fb0c6;font-size:14px;margin-top:2px}' +
+    '#filo-demo-cta .fdc-tree{list-style:none;margin:16px 0 18px;padding:0;display:flex;flex-direction:column;gap:6px}' +
+    '#filo-demo-cta .fdc-tree li{font-size:13px;font-weight:600;color:#dfe7f1;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-left:calc(var(--l) * 16px);position:relative}' +
+    '#filo-demo-cta .fdc-tree li+li::before{content:"";position:absolute;left:-10px;top:-8px;width:8px;height:22px;border-left:2px solid rgba(255,209,0,.3);border-bottom:2px solid rgba(255,209,0,.3);border-bottom-left-radius:6px}' +
+    '#filo-demo-cta .fdc-btn{margin-top:auto;display:inline-flex;align-self:flex-start;background:#FFD100;color:#050d18;font:800 14px "Barlow Condensed",sans-serif;letter-spacing:1.5px;text-transform:uppercase;border-radius:10px;padding:10px 16px}' +
+    '#filo-demo-cta .fdc-card:not(.hot) .fdc-btn{background:transparent;color:#FFD100;border:1px solid rgba(255,209,0,.45)}' +
+    '#filo-demo-cta .fdc-foot{margin-top:22px;color:#7a8fa8;font-size:13px}' +
+    '@media (max-width:860px){#filo-demo-cta{padding:60px 18px}#filo-demo-cta .fdc-grid{grid-template-columns:1fr}#filo-demo-cta .fdc-sub{font-size:15px}}';
+  function place() {
+    if (document.getElementById('filo-demo-cta')) return true;
+    var h = Array.prototype.find.call(document.querySelectorAll('h1'), function (e) { return /LLEN/i.test(e.textContent); });
+    var hero = h && h.closest('section');
+    if (!hero) return false;
+    var after = hero.nextElementSibling && !/^SECTION$/.test(hero.nextElementSibling.tagName) && hero.nextElementSibling.offsetHeight < 140 ? hero.nextElementSibling : hero;
+    after.insertAdjacentHTML('afterend', HTML);
+    return true;
+  }
+  var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  var tries = 0;
+  (function wait() { if (!place() && tries++ < 60) setTimeout(wait, 150); })();
+  // Si React vuelve a dibujar esa parte y la saca, se vuelve a poner
+  new MutationObserver(function () { if (!document.getElementById('filo-demo-cta')) place(); })
+    .observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
+})();
+</script>
 <script src="/pwa-install.js?v=5" defer></script><script src="/filo-select.js?v=2" defer></script>
 <script src="/ui-landing.js?v=3" defer></script>
 </body>

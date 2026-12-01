@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo interactiva — FILO CRM</title>
+<meta name="description" content="Probá FILO por dentro: la app real de cada plan con datos de ejemplo. Tocá todo, no se guarda nada.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/logo_f.png">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--y:#FFD100;--n:#050d18;--n2:#0a1626;--n3:#0f1f35;--g:#7a8fa8;--line:rgba(255,255,255,.09)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--n);color:#fff;font-family:Barlow,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+
+/* Barra superior */
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(5,13,24,.96);flex-wrap:wrap;position:relative;z-index:3}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.brand img{height:30px}
+.brand b{font:800 12px 'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;color:var(--n);background:var(--y);border-radius:6px;padding:3px 8px}
+.seg{display:flex;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:4px;gap:3px}
+.seg button{border:none;background:transparent;color:rgba(255,255,255,.65);font:700 13px Barlow;padding:8px 14px;border-radius:9px;white-space:nowrap}
+.seg button.on{background:var(--y);color:var(--n)}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.seg button .pr{font-weight:600;opacity:.7;margin-left:6px;font-size:12px}
+.spacer{flex:1}
+.cta .s{display:none}
+.reset-top{display:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#fff;border-radius:10px;width:38px;height:38px;font-size:17px}
+.cta{background:var(--y);color:var(--n);border:none;border-radius:11px;padding:10px 16px;font:800 14px 'Barlow Condensed';letter-spacing:1px;text-transform:uppercase;text-decoration:none;white-space:nowrap;box-shadow:0 6px 20px rgba(255,209,0,.25)}
+.note{font-size:12px;color:var(--g);display:flex;align-items:center;gap:6px}
+.note i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.15)}
+
+/* Cuerpo */
+.body{flex:1;display:flex;min-height:0}
+.side{width:300px;flex:none;border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;background:linear-gradient(180deg,rgba(255,209,0,.03),transparent 40%)}
+.side h2{font:800 12px 'Barlow Condensed';letter-spacing:3px;text-transform:uppercase;color:var(--y);margin-bottom:4px}
+.side p.sub{font-size:12.5px;color:var(--g);line-height:1.45;margin-bottom:14px}
+.tree{display:flex;flex-direction:column;gap:6px}
+.node{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);color:#fff;border-radius:12px;padding:9px 10px;transition:border-color .15s,background .15s}
+.node:hover{border-color:rgba(255,209,0,.4)}
+.node.on{border-color:var(--y);background:rgba(255,209,0,.09);box-shadow:0 0 0 3px rgba(255,209,0,.08)}
+.node .ic{width:32px;height:32px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,.06)}
+.node.l0 .ic{background:var(--y);color:var(--n)}
+.node .t{min-width:0}
+.node .t b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .t span{display:block;font-size:11px;color:var(--g);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.kids{position:relative;margin-left:16px;padding-left:14px;display:flex;flex-direction:column;gap:6px}
+.kids::before{content:"";position:absolute;left:0;top:-6px;bottom:18px;width:2px;background:rgba(255,209,0,.25);border-radius:2px}
+.kids>.wrap>.node::before,.kids>.node::before{content:"";position:absolute;left:-14px;top:50%;width:12px;height:2px;background:rgba(255,209,0,.25)}
+.wrap{display:flex;flex-direction:column;gap:6px;position:relative}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.plan-info{margin-top:18px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:12.5px;color:#c9d4e3;line-height:1.5}
+.plan-info b{color:#fff}
+
+/* Vista */
+.stage{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(800px 500px at 50% 0%,rgba(255,209,0,.06),transparent 70%),#030912;position:relative}
+.stage.desk iframe{width:100%;height:100%;border:none;background:var(--n)}
+.stage.phone .device{width:390px;height:min(844px,calc(100% - 40px));border-radius:46px;padding:10px;background:#0a0f18;box-shadow:inset 0 0 0 2px #2a3548,0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(255,209,0,.08);position:relative}
+.stage.phone iframe{width:100%;height:100%;border:none;border-radius:37px;background:var(--n)}
+.stage.desk .device{width:100%;height:100%}
+.loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,9,18,.75);font:700 14px Barlow;color:var(--g);z-index:2}
+.loading.on{display:flex}
+.reset{position:absolute;bottom:14px;right:14px;z-index:2;border:1px solid var(--line);background:rgba(5,13,24,.9);color:#fff;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700}
+
+/* Celular: árbol arriba, en fila */
+.mviews{display:none}
+@media (max-width:900px){
+  /* Renglón 1: logo · planes · crear cuenta */
+  .top{padding:10px 12px;gap:10px;flex-wrap:nowrap}
+  .brand b,#views,.note,.devsel,.reset,.spacer{display:none}
+  .brand img{height:26px}
+  #plans{flex:1;min-width:0;justify-content:space-between}
+  #plans button{flex:1;padding:8px 4px;font-size:12.5px}
+  .seg button .pr{display:none}
+  .cta{padding:9px 11px;font-size:12.5px;letter-spacing:.5px;box-shadow:none}
+  .cta .l{display:none}
+  .cta .s{display:inline}
+  /* Renglón 2 (se desliza): dueño/barbero · cuentas · reiniciar */
+  .body{flex-direction:column}
+  .side{width:auto;border-right:none;border-bottom:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:rgba(255,255,255,.015)}
+  .side::-webkit-scrollbar{display:none}
+  .side h2,.side p.sub,.plan-info{display:none}
+  .mviews{display:flex;flex:none}
+  .mviews button{padding:8px 10px;font-size:12.5px}
+  .reset-top{display:block;flex:none}
+  .tree{flex-direction:row;gap:8px;flex:none}
+  .kids{flex-direction:row;margin:0;padding:0;gap:8px}
+  .kids::before,.kids>.wrap>.node::before,.kids>.node::before{display:none}
+  .wrap{flex-direction:row;gap:8px}
+  .node{width:auto;white-space:nowrap;padding:6px 12px 6px 8px;border-radius:99px}
+  .node .t span{display:none}
+  .node .t b{font-size:13px}
+  .node .ic{width:26px;height:26px;font-size:13px;border-radius:50%}
+  .stage{align-items:stretch}
+  .stage.phone .device{width:100%;height:100%;border-radius:0;padding:0;box-shadow:none;background:none}
+  .stage.phone iframe{border-radius:0}
+}
+</style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" title="Volver a FILO"><img src="/logo_filo.png" alt="FILO"><b>Demo</b></a>
+    <div class="seg" id="plans" role="tablist" aria-label="Plan">
+      <button data-plan="starter">Starter<span class="pr">$40.000</span></button>
+      <button data-plan="staff">Staff<span class="pr">$80.000</span></button>
+      <button data-plan="enterprise">Enterprise<span class="pr">$130.000</span></button>
+    </div>
+    <div class="seg" id="views" aria-label="Vista">
+      <button data-view="owner">👑 Dueño</button>
+      <button data-view="barber">✂️ Barbero</button>
+    </div>
+    <div class="seg devsel" id="devices" aria-label="Pantalla">
+      <button data-dev="desk" title="Compu">💻</button>
+      <button data-dev="phone" title="Celular">📱</button>
+    </div>
+    <div class="spacer"></div>
+    <span class="note"><i></i>Tocá todo: no se guarda nada</span>
+    <a class="cta" href="/app"><span class="l">Crear mi cuenta gratis</span><span class="s">Crear cuenta</span></a>
+  </header>
+  <div class="body">
+    <aside class="side">
+      <h2>Cuentas de este plan</h2>
+      <p class="sub">Tocá cualquier cuenta para verla por dentro, como la vería esa persona.</p>
+      <div class="seg mviews" aria-label="Vista">
+        <button data-view="owner" title="Dueño">👑 Dueño</button>
+        <button data-view="barber" title="Barbero">✂️ Barbero</button>
+      </div>
+      <div class="tree" id="tree"></div>
+      <button class="reset-top" id="reset2" title="Volver a la demo de fábrica" aria-label="Reiniciar demo">↺</button>
+      <div class="plan-info" id="plan-info"></div>
+    </aside>
+    <main class="stage desk" id="stage">
+      <div class="device"><iframe id="app" title="FILO demo" allow="clipboard-write"></iframe></div>
+      <div class="loading" id="loading">Cargando la demo…</div>
+      <button class="reset" id="reset" title="Volver a la demo de fábrica">↺ Reiniciar demo</button>
+    </main>
+  </div>
+<script>
+(function () {
+  // Árbol de cuentas de cada plan: dueño/enterprise › barbería/sucursal › barbero
+  var PLANS = {
+    starter: { info: '<b>Starter</b>: el dueño atiende solo. Agenda online, recordatorios por WhatsApp, caja, clientes y productos.',
+      tree: [{ k: 'starter', name: 'Barbería La Esquina', role: 'Barbería · dueño', ic: '💈' }] },
+    staff: { info: '<b>Staff</b>: una barbería con equipo. Cada barbero tiene su panel, su agenda y sus comisiones.',
+      tree: [{ k: 'staff', name: 'Barbería El Faro', role: 'Barbería · dueño', ic: '💈', kids: [
+        { k: 'joaco.staff', name: 'Joaco', role: 'Barbero', color: '#FFD100' },
+        { k: 'tania.staff', name: 'Tania', role: 'Barbero', color: '#60a5fa' },
+        { k: 'lautaro.staff', name: 'Lautaro', role: 'Barbero', color: '#f472b6' }] }] },
+    enterprise: { info: '<b>Enterprise</b>: varias sucursales con un panel central. Cada sucursal tiene su caja y su equipo.',
+      tree: [{ k: 'enterprise', name: 'Grupo Kings', role: 'Enterprise · dueño', ic: '🏢', kids: [
+        { k: 'palermo', name: 'Kings Palermo', role: 'Sucursal', ic: '💈', kids: [
+          { k: 'bruno.palermo', name: 'Bruno', role: 'Barbero', color: '#FFD100' }, { k: 'sofi.palermo', name: 'Sofi', role: 'Barbero', color: '#a78bfa' }] },
+        { k: 'belgrano', name: 'Kings Belgrano', role: 'Sucursal', ic: '💈', kids: [
+          { k: 'nico.belgrano', name: 'Nico', role: 'Barbero', color: '#34d399' }, { k: 'ramiro.belgrano', name: 'Ramiro', role: 'Barbero', color: '#fb923c' }] }] }] }
+  };
+  var isBarber = function (n) { return n.role === 'Barbero'; };
+  var nodes = {}, parentOf = {};
+  Object.keys(PLANS).forEach(function (p) {
+    (function walk(list, parent) { list.forEach(function (n) { n.plan = p; nodes[n.k] = n; if (parent) parentOf[n.k] = parent; if (n.kids) walk(n.kids, n); }); })(PLANS[p].tree, null);
+  });
+
+  var qs = new URLSearchParams(location.search);
+  var state = { plan: PLANS[qs.get('plan')] ? qs.get('plan') : 'staff', acct: null, dev: window.innerWidth < 900 ? 'phone' : 'desk' };
+  state.acct = nodes[qs.get('cuenta')] ? qs.get('cuenta') : PLANS[state.plan].tree[0].k;
+  var $ = function (id) { return document.getElementById(id); };
+  var frame = $('app');
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function nodeHtml(n, lvl) {
+    var ic = n.color ? '<span class="dot" style="background:' + n.color + '"></span>' : n.ic;
+    var btn = '<button class="node l' + lvl + (n.k === state.acct ? ' on' : '') + '" data-k="' + n.k + '"><span class="ic">' + ic + '</span><span class="t"><b>' + esc(n.name) + '</b><span>' + esc(n.role) + '</span></span></button>';
+    if (!n.kids) return btn;
+    return '<div class="wrap">' + btn + '<div class="kids">' + n.kids.map(function (c) { return nodeHtml(c, lvl + 1); }).join('') + '</div></div>';
+  }
+  function render() {
+    document.querySelectorAll('#plans button').forEach(function (b) { b.classList.toggle('on', b.dataset.plan === state.plan); });
+    var cur = nodes[state.acct];
+    document.querySelectorAll('[data-view]').forEach(function (b) {
+      b.classList.toggle('on', (b.dataset.view === 'barber') === isBarber(cur));
+      if (b.dataset.view === 'barber') { b.disabled = state.plan === 'starter'; b.title = state.plan === 'starter' ? 'En Starter el dueño atiende solo' : ''; }
+    });
+    document.querySelectorAll('#devices button').forEach(function (b) { b.classList.toggle('on', b.dataset.dev === state.dev); });
+    $('tree').innerHTML = PLANS[state.plan].tree.map(function (n) { return nodeHtml(n, 0); }).join('');
+    $('plan-info').innerHTML = PLANS[state.plan].info;
+    // En celular la fila de cuentas se desliza: mostrar la cuenta que está abierta
+    var on = document.querySelector('.node.on');
+    if (on && window.innerWidth <= 900) requestAnimationFrame(function () {
+      var side = document.querySelector('.side'), r = on.getBoundingClientRect(), sr = side.getBoundingClientRect();
+      side.scrollLeft += (r.left - sr.left) - (side.clientWidth - r.width) / 2;
+    });
+    $('stage').className = 'stage ' + state.dev;
+  }
+  function load() {
+    var n = nodes[state.acct];
+    var url = (isBarber(n) ? '/barber.html' : '/app') + '?demo=' + encodeURIComponent(n.k);
+    $('loading').classList.add('on');
+    frame.src = url;
+    var u = new URL(location.href); u.searchParams.set('plan', state.plan); u.searchParams.set('cuenta', n.k);
+    history.replaceState(null, '', u);
+    render();
+  }
+  frame.addEventListener('load', function () { $('loading').classList.remove('on'); });
+
+  $('plans').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.plan = b.dataset.plan; state.acct = PLANS[state.plan].tree[0].k; load();
+  });
+  $('tree').addEventListener('click', function (e) {
+    var b = e.target.closest('.node'); if (!b) return;
+    state.acct = b.dataset.k; load();
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-view]'); if (!b || b.disabled) return;
+    var cur = nodes[state.acct];
+    if (b.dataset.view === 'owner' && isBarber(cur)) { state.acct = parentOf[cur.k].k; load(); }
+    if (b.dataset.view === 'barber' && !isBarber(cur)) {
+      var first = function (n) { if (isBarber(n)) return n; for (var i = 0; n.kids && i < n.kids.length; i++) { var f = first(n.kids[i]); if (f) return f; } return null; };
+      var f = first(cur); if (f) { state.acct = f.k; load(); }
+    }
+  });
+  $('devices').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.dev = b.dataset.dev; render();
+  });
+  $('reset').addEventListener('click', function () { load(); });
+  $('reset2').addEventListener('click', function () { load(); });
+  load();
+})();
+</script>
+</body>
+</html>
