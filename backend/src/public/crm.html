@@ -2396,6 +2396,21 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .wa-off-tpl{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);color:#dfe7f1}
 .wa-off-tpl b{font-weight:700;white-space:nowrap}
 .wa-off-tpls-n{font-size:11.5px;color:#7a8fa8;margin-top:8px;line-height:1.4}
+.wa-off-req{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);font-size:12.5px;color:#c9d4e3;line-height:1.45}
+.wa-off-req b{color:#fff;font-size:13px}
+.wa-off-req ul{margin:6px 0 0;padding-left:18px}
+.wa-off-req li{margin:3px 0}
+.wa-off-req strong{color:#fff}
+.wa-off-cost{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(96,165,250,.06);border:1px solid rgba(96,165,250,.22);font-size:12.5px;color:#c9d4e3;line-height:1.45}
+.wa-off-cost-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.wa-off-cost-h b{color:#fff;font-size:13px}
+.wa-off-cost-h .tot{font-size:20px;font-weight:800;color:#fff;white-space:nowrap}
+.wa-off-cost-sub{font-size:11.5px;color:#7a8fa8;margin:2px 0 8px}
+.wa-off-cost-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06)}
+.wa-off-cost-row span small{display:block;color:#7a8fa8;font-size:11.5px}
+.wa-off-cost-row b{color:#fff;white-space:nowrap;font-weight:700}
+.wa-off-cost-row b.free{color:#4ade80}
+.wa-off-cost-n{font-size:11.5px;color:#7a8fa8;margin-top:8px}
 .wa-off-msg{font-size:12.5px;line-height:1.45;margin-top:10px;padding:10px 12px;border-radius:10px}
 .wa-off-msg.err{background:rgba(255,67,67,.08);border:1px solid rgba(255,67,67,.3);color:#ffb4b4}
 .wa-off-msg.ok{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.3);color:#86efac}
@@ -4397,7 +4412,18 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <label id="wa-off-coex" class="wa-off-coex" style="display:none"><input type="checkbox" id="wa-off-coex-check"> Ya uso <strong>WhatsApp Business</strong> en el celular con este número y quiero seguir usándolo</label>
           <button class="meta-soon-btn" id="wa-off-btn" disabled>Disponible muy pronto</button>
           <div id="wa-off-msg" class="wa-off-msg" style="display:none"></div>
-          <div class="meta-soon-note">Meta cobra los mensajes que inicia el negocio (como los recordatorios). Te vamos a contar los costos antes de que lo actives.</div>
+          <div id="wa-off-req" class="wa-off-req" style="display:none">
+            <b>Antes de conectar</b>
+            <ul>
+              <li>Entrás con tu cuenta de <strong>Facebook</strong>.</li>
+              <li>Para seguir usando el celular, el número tiene que estar en <strong>WhatsApp Business</strong> (no en el WhatsApp común).</li>
+              <li>El número no puede estar conectado a otro sistema (otro CRM o bot).</li>
+              <li>Meta revisa los avisos: tarda de minutos a unas horas. Mientras tanto, los recordatorios a clientes que no te escribieron en las últimas 24 h no salen.</li>
+              <li>Meta cobra los avisos directo a vos: cargá una tarjeta en tu cuenta de Meta.</li>
+            </ul>
+          </div>
+          <div id="wa-off-cost" class="wa-off-cost" style="display:none"></div>
+          <div class="meta-soon-note" id="wa-off-note">Meta cobra los mensajes que inicia el negocio (como los recordatorios). Te vamos a contar los costos antes de que lo actives.</div>
         </div>
         </div><!-- /cfg-item whatsapp -->
 
@@ -9978,10 +10004,39 @@ async function spDelete(date) {
 // ─── WHATSAPP OFICIAL (registro integrado de Meta) ───
 // En prueba: lo ven las cuentas de prueba y quien entre con ?wa_oficial=1 (queda recordado en este navegador).
 (function () { try { if (/[?&]wa_oficial=1/.test(location.search)) localStorage.setItem('filo_wa_oficial', '1'); } catch (_) {} })();
-function waOffEnabled() {
+// La conexión oficial se muestra a las cuentas que habilita el servidor (prueba piloto) o con ?wa_oficial=1
+async function waOffEnabled() {
   if (currentShop?.is_barber) return false;
   if (currentShop?.is_test || currentShop?.plan === 'test') return true;
-  try { return localStorage.getItem('filo_wa_oficial') === '1'; } catch (_) { return false; }
+  try { if (localStorage.getItem('filo_wa_oficial') === '1') return true; } catch (_) {}
+  try { _waOffCfg = _waOffCfg || await api('GET', '/whatsapp/official/config'); return !!_waOffCfg.enabled; } catch (_) { return false; }
+}
+const waUsd = (n) => 'US$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const waNum = (n) => Number(n || 0).toLocaleString('es-AR');
+const waRate = (n) => 'US$ ' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 4 });
+async function renderWaOfficialCost() {
+  const el = document.getElementById('wa-off-cost'); if (!el) return;
+  let e; try { e = await api('GET', '/whatsapp/official/estimate'); } catch (_) { el.style.display = 'none'; return; }
+  const p = e.prices || {};
+  const src = e.source === 'whatsapp'
+    ? `Calculado con los mensajes que mandaste por WhatsApp en los últimos ${e.days} días, proyectado a un mes${e.shared ? ' (es el WhatsApp compartido de todas tus sucursales)' : ''}.`
+    : 'Calculado con los turnos y la fila de tu último mes (todavía no hay historial de mensajes por WhatsApp).';
+  const rows = [];
+  if (e.source === 'agenda' && e.lines) {
+    const L = e.lines;
+    rows.push(['Recordatorios de turno', `${waNum(L.reminders)} × ${waRate(p.utility)}`, waUsd(L.reminders * p.utility)]);
+    rows.push(['Gracias + puntos después de cobrar', `${waNum(L.thanks)} × ${waRate(p.utility)}`, waUsd(L.thanks * p.utility)]);
+    if (L.queue_call) rows.push(['Avisos de la fila', `${waNum(L.queue_call)} × ${waRate(p.utility)}`, waUsd(L.queue_call * p.utility)]);
+  } else {
+    rows.push(['Avisos automáticos', `recordatorios, confirmaciones, gracias, fila · ${waNum(e.utility)} × ${waRate(p.utility)}`, waUsd(e.cost.utility)]);
+    rows.push(['Respuestas del bot', `${waNum(e.service)} por mes · gratis hasta ${waNum(p.freeService)}`, e.cost.service ? waUsd(e.cost.service) : 'Gratis', !e.cost.service]);
+  }
+  el.innerHTML = `<div class="wa-off-cost-h"><b>Costo estimado por mes</b><span class="tot">${waUsd(e.monthly)}</span></div>
+    <div class="wa-off-cost-sub">${src}</div>
+    ${rows.map(r => `<div class="wa-off-cost-row"><span>${r[0]}<small>${r[1]}</small></span><b class="${r[3] ? 'free' : ''}">${r[2]}</b></div>`).join('')}
+    ${e.marketing ? `<div class="wa-off-cost-row"><span>Promociones (todavía no salen por la vía oficial)<small>${waNum(e.marketing)} × ${waRate(p.marketing)}</small></span><b>+ ${waUsd(e.cost.marketing)}</b></div>` : ''}
+    <div class="wa-off-cost-n">Tarifas de Meta para Argentina (cada aviso entregado se cobra, aunque el cliente te haya escrito ese día). Meta te las cobra directo a vos en dólares y pueden cambiar.</div>`;
+  el.style.display = 'block';
 }
 let _waOffCfg = null, _waOffSession = null;
 function waOffMsg(kind, text) {
@@ -9990,14 +10045,17 @@ function waOffMsg(kind, text) {
 }
 async function renderWaOfficial() {
   const btn = document.getElementById('wa-off-btn'); if (!btn) return;
-  if (!waOffEnabled()) return;   // queda "Disponible muy pronto"
+  if (!(await waOffEnabled())) return;   // queda "Disponible muy pronto"
+  document.getElementById('wa-off-req').style.display = 'block';
+  document.getElementById('wa-off-note').style.display = 'none';
+  renderWaOfficialCost();
   const badge = document.getElementById('wa-off-badge'), box = document.getElementById('wa-off-connected'), coex = document.getElementById('wa-off-coex');
   let st = { connected: false };
   try { st = await api('GET', '/whatsapp/official/status'); } catch (_) {}
   if (st.connected) {
     badge.textContent = 'Conectado';
     box.innerHTML = `<div class="ic">✓</div><div><b>${escHtml(st.name || 'WhatsApp oficial')}</b><span>${escHtml(st.phone || '')} · conectado por la vía oficial de Meta${st.coexistence ? ' · sigue en tu app de WhatsApp Business' : ''}</span></div>`;
-    box.style.display = 'flex'; coex.style.display = 'none';
+    box.style.display = 'flex'; coex.style.display = 'none'; document.getElementById('wa-off-req').style.display = 'none';
     box.insertAdjacentHTML('afterend', waOffTemplatesHtml(st.templates || []));
     btn.textContent = 'Desconectar WhatsApp oficial'; btn.className = 'meta-soon-btn off'; btn.disabled = false; btn.onclick = waOffDisconnect;
   } else {

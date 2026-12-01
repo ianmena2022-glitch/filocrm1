@@ -84,7 +84,7 @@ if (!REMOTE) {
 if (process.env.WPP_IS_WORKER !== '1') {
   const official = require('./waOfficialSend');
   const base = module.exports;
-  const baseSend = base.sendText, baseHas = base.hasWhatsApp;
+  const baseSend = base.sendText, baseHas = base.hasWhatsApp, baseResolve = base.resolveWppShopId;
   module.exports = Object.assign({}, base, {
     sendText: async (shopId, phone, message, opts = {}) => {
       if (await official.isConnected(shopId)) {
@@ -96,6 +96,8 @@ if (process.env.WPP_IS_WORKER !== '1') {
       return baseSend(shopId, phone, message, opts);
     },
     hasWhatsApp: async (shopId) => (await official.isConnected(shopId)) || baseHas(shopId),
+    // Una sucursal con su propio número oficial manda por ese número, aunque comparta el QR del enterprise
+    resolveWppShopId: async (shopId) => (await official.isConnected(shopId)) ? shopId : baseResolve(shopId),
     hasOfficial: official.isConnected,
   });
 }

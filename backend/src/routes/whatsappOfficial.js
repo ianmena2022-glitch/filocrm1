@@ -58,9 +58,32 @@ function ownerOnly(req, res, next) {
   next();
 }
 
+// Quién ve la conexión oficial mientras se prueba con números reales: las cuentas de prueba y las
+// sucursales de los enterprise de la lista (Staff color's = 902). Se puede cambiar con WA_OFFICIAL_ENTERPRISES.
+const PILOT_ENTERPRISES = String(process.env.WA_OFFICIAL_ENTERPRISES || '902').split(',').map(x => parseInt(x)).filter(Boolean);
+async function officialEnabled(shopId) {
+  try {
+    const r = await pool.query('SELECT is_test, plan, parent_enterprise_id FROM shops WHERE id=$1', [shopId]);
+    const s = r.rows[0]; if (!s) return false;
+    return !!s.is_test || s.plan === 'test' || PILOT_ENTERPRISES.includes(parseInt(s.parent_enterprise_id));
+  } catch (_) { return false; }
+}
+
 // GET /api/whatsapp/official/config — datos para abrir el registro de Meta (no son secretos)
-router.get('/official/config', auth, (req, res) => {
-  res.json({ app_id: wa.APP_ID, config_id: wa.CONFIG_ID, graph_version: wa.GRAPH_VER, ready: !!process.env.META_APP_SECRET });
+router.get('/official/config', auth, async (req, res) => {
+  res.json({ app_id: wa.APP_ID, config_id: wa.CONFIG_ID, graph_version: wa.GRAPH_VER, ready: !!process.env.META_APP_SECRET,
+    enabled: !req.isBarber && await officialEnabled(req.shopId) });
+});
+
+// GET /api/whatsapp/official/estimate — cuánto costaría por mes con lo que la barbería manda hoy
+router.get('/official/estimate', auth, async (req, res) => {
+  try {
+    const wpp = require('../services/whatsapp');
+    let wppShopId = req.shopId, prefs = {};
+    try { wppShopId = (await wpp.resolveWppShopId(req.shopId)) || req.shopId; } catch (_) {}
+    try { prefs = (await wpp.getAutoPrefs(req.shopId)) || {}; } catch (_) {}
+    res.json(await require('../services/waOfficialEstimate').estimate(req.shopId, { wppShopId, prefs }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // GET /api/whatsapp/official/status — si esta barbería ya conectó su número oficial
