@@ -2378,6 +2378,21 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .sp-item .d{flex:1;min-width:0;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)}
 .sp-item .d span{display:block;font-weight:500;font-size:12px;color:var(--yellow);margin-top:2px}
 .sp-item button{background:none;border:none;cursor:pointer;font-size:13px;padding:4px 6px}
+
+/* WhatsApp oficial (registro integrado de Meta) */
+.meta-soon-btn.on{background:#2563eb;color:#fff;cursor:pointer;opacity:1}
+.meta-soon-btn.on:hover{background:#1d4ed8}
+.meta-soon-btn.off{background:transparent;border:1px solid rgba(255,67,67,.4);color:#ff8080;cursor:pointer;opacity:1}
+.wa-off-coex{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#c9d4e3;line-height:1.45;margin:4px 0 12px;cursor:pointer}
+.wa-off-coex input{margin-top:2px;accent-color:#3b82f6}
+.wa-off-connected{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(74,222,128,.07);border:1px solid rgba(74,222,128,.3);margin:4px 0 12px}
+.wa-off-connected .ic{width:36px;height:36px;border-radius:50%;background:#25D366;display:grid;place-items:center;color:#fff;font-size:18px;flex:none}
+.wa-off-connected b{display:block;font-size:14px;color:#fff}
+.wa-off-connected span{display:block;font-size:12px;color:#86efac;margin-top:2px}
+.wa-off-msg{font-size:12.5px;line-height:1.45;margin-top:10px;padding:10px 12px;border-radius:10px}
+.wa-off-msg.err{background:rgba(255,67,67,.08);border:1px solid rgba(255,67,67,.3);color:#ffb4b4}
+.wa-off-msg.ok{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.3);color:#86efac}
+.wa-off-msg.info{background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.3);color:#bfdbfe}
 </style>
 <link rel="stylesheet" href="/ui-fx.css?v=6">
 </head>
@@ -4356,9 +4371,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         </div><!-- /settings-section de WhatsApp -->
 
         <!-- Próximamente: conexión oficial de Meta -->
-        <div class="settings-section meta-soon-card">
+        <div class="settings-section meta-soon-card" id="wa-off-card">
           <div class="meta-soon-top">
-            <div class="meta-soon-badge">Próximamente</div>
+            <div class="meta-soon-badge" id="wa-off-badge">Próximamente</div>
             <div class="meta-soon-shield" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             </div>
@@ -4371,7 +4386,10 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <div class="meta-soon-feat"><span>✓</span><div><strong>Siempre conectado</strong><small>no depende de tu celular ni de vincular dispositivos</small></div></div>
             <div class="meta-soon-feat"><span>✓</span><div><strong>Plantillas aprobadas</strong><small>recordatorios y confirmaciones validados por Meta</small></div></div>
           </div>
-          <button class="meta-soon-btn" disabled>Disponible muy pronto</button>
+          <div id="wa-off-connected" class="wa-off-connected" style="display:none"></div>
+          <label id="wa-off-coex" class="wa-off-coex" style="display:none"><input type="checkbox" id="wa-off-coex-check"> Ya uso <strong>WhatsApp Business</strong> en el celular con este número y quiero seguir usándolo</label>
+          <button class="meta-soon-btn" id="wa-off-btn" disabled>Disponible muy pronto</button>
+          <div id="wa-off-msg" class="wa-off-msg" style="display:none"></div>
           <div class="meta-soon-note">Meta cobra los mensajes que inicia el negocio (como los recordatorios). Te vamos a contar los costos antes de que lo actives.</div>
         </div>
         </div><!-- /cfg-item whatsapp -->
@@ -9949,6 +9967,103 @@ async function spDelete(date) {
   catch (e) { showToast('❌', 'Error al guardar', e.message); }
 }
 
+
+// ─── WHATSAPP OFICIAL (registro integrado de Meta) ───
+// En prueba: lo ven las cuentas de prueba y quien entre con ?wa_oficial=1 (queda recordado en este navegador).
+(function () { try { if (/[?&]wa_oficial=1/.test(location.search)) localStorage.setItem('filo_wa_oficial', '1'); } catch (_) {} })();
+function waOffEnabled() {
+  if (currentShop?.is_barber) return false;
+  if (currentShop?.is_test || currentShop?.plan === 'test') return true;
+  try { return localStorage.getItem('filo_wa_oficial') === '1'; } catch (_) { return false; }
+}
+let _waOffCfg = null, _waOffSession = null;
+function waOffMsg(kind, text) {
+  const el = document.getElementById('wa-off-msg'); if (!el) return;
+  el.className = 'wa-off-msg ' + kind; el.textContent = text; el.style.display = text ? 'block' : 'none';
+}
+async function renderWaOfficial() {
+  const btn = document.getElementById('wa-off-btn'); if (!btn) return;
+  if (!waOffEnabled()) return;   // queda "Disponible muy pronto"
+  const badge = document.getElementById('wa-off-badge'), box = document.getElementById('wa-off-connected'), coex = document.getElementById('wa-off-coex');
+  let st = { connected: false };
+  try { st = await api('GET', '/whatsapp/official/status'); } catch (_) {}
+  if (st.connected) {
+    badge.textContent = 'Conectado';
+    box.innerHTML = `<div class="ic">✓</div><div><b>${escHtml(st.name || 'WhatsApp oficial')}</b><span>${escHtml(st.phone || '')} · conectado por la vía oficial de Meta${st.coexistence ? ' · sigue en tu app de WhatsApp Business' : ''}</span></div>`;
+    box.style.display = 'flex'; coex.style.display = 'none';
+    btn.textContent = 'Desconectar WhatsApp oficial'; btn.className = 'meta-soon-btn off'; btn.disabled = false; btn.onclick = waOffDisconnect;
+  } else {
+    badge.textContent = 'Nuevo';
+    box.style.display = 'none'; coex.style.display = 'flex';
+    btn.textContent = 'Conectar WhatsApp oficial'; btn.className = 'meta-soon-btn on'; btn.disabled = false; btn.onclick = waOffConnect;
+  }
+}
+function waOffLoadSdk(cfg) {
+  return new Promise((resolve, reject) => {
+    if (window.FB) return resolve();
+    window.fbAsyncInit = function () { FB.init({ appId: cfg.app_id, autoLogAppEvents: true, xfbml: false, version: cfg.graph_version }); resolve(); };
+    const sc = document.createElement('script');
+    sc.src = 'https://connect.facebook.net/es_LA/sdk.js'; sc.async = true; sc.defer = true; sc.crossOrigin = 'anonymous';
+    sc.onerror = () => reject(new Error('No se pudo cargar Facebook. Revisá la conexión o desactivá el bloqueador de anuncios.'));
+    document.head.appendChild(sc);
+  });
+}
+// Meta avisa por mensaje qué cuenta y número eligió la persona en la ventana del registro
+window.addEventListener('message', (ev) => {
+  let host = ''; try { host = new URL(ev.origin).hostname; } catch (_) { return; }
+  if (!/(^|\.)facebook\.com$/.test(host)) return;
+  let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (_) { return; }
+  if (!d || d.type !== 'WA_EMBEDDED_SIGNUP') return;
+  if (/^FINISH/.test(d.event)) _waOffSession = Object.assign({ event: d.event }, d.data || {});
+  else if (d.event === 'CANCEL') _waOffSession = { cancelled: true, step: d.data?.current_step };
+});
+async function waOffConnect() {
+  const btn = document.getElementById('wa-off-btn');
+  waOffMsg('', '');
+  try {
+    _waOffCfg = _waOffCfg || await api('GET', '/whatsapp/official/config');
+    if (!_waOffCfg.ready) return waOffMsg('err', 'La conexión con Meta todavía no está configurada en el servidor. Avisanos y la activamos.');
+    btn.disabled = true; btn.textContent = 'Abriendo Meta…';
+    await waOffLoadSdk(_waOffCfg);
+    _waOffSession = null;
+    const coex = document.getElementById('wa-off-coex-check')?.checked;
+    FB.login((resp) => { waOffAfterLogin(resp, coex); }, {
+      config_id: _waOffCfg.config_id, response_type: 'code', override_default_response_type: true,
+      extras: { setup: {}, featureType: coex ? 'whatsapp_business_app_onboarding' : '', sessionInfoVersion: '3' }
+    });
+  } catch (e) {
+    waOffMsg('err', e.message || 'No se pudo abrir Meta');
+    renderWaOfficial();
+  }
+}
+async function waOffAfterLogin(resp, coex) {
+  const code = resp?.authResponse?.code;
+  if (!code) {
+    renderWaOfficial();
+    return waOffMsg('info', _waOffSession?.cancelled ? 'Cerraste la ventana de Meta antes de terminar. Cuando quieras, volvé a intentar.' : 'No se completó la conexión con Meta. Volvé a intentar.');
+  }
+  const btn = document.getElementById('wa-off-btn');
+  btn.textContent = 'Conectando tu número…';
+  // El aviso con la cuenta y el número a veces llega un instante después del código
+  for (let i = 0; i < 20 && !_waOffSession?.waba_id; i++) await new Promise(r => setTimeout(r, 150));
+  try {
+    const r = await api('POST', '/whatsapp/official/connect', {
+      code, waba_id: _waOffSession?.waba_id, phone_number_id: _waOffSession?.phone_number_id, business_id: _waOffSession?.business_id,
+      coexistence: !!coex || _waOffSession?.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
+    });
+    await renderWaOfficial();
+    waOffMsg(r.warning ? 'info' : 'ok', r.warning ? `Conectamos ${r.phone || 'tu número'}, pero Meta avisó: ${r.warning}` : `¡Listo! ${r.phone || 'Tu número'} quedó conectado por la vía oficial de Meta.`);
+  } catch (e) {
+    renderWaOfficial();
+    waOffMsg('err', e.message || 'No se pudo conectar el número');
+  }
+}
+async function waOffDisconnect() {
+  if (!confirm('¿Desconectar el WhatsApp oficial? FILO deja de usar este número por la vía de Meta.')) return;
+  try { await api('POST', '/whatsapp/official/disconnect'); waOffMsg('', ''); await renderWaOfficial(); showToast('✅', 'WhatsApp oficial desconectado', ''); }
+  catch (e) { waOffMsg('err', e.message); }
+}
+
 async function loadSettings() {
   try {
     window._paymentMethods = await api('GET', '/payment-methods').catch(() => window._paymentMethods || []);
@@ -10054,6 +10169,7 @@ async function loadSettings() {
     const closedDays = settings.closed_days ? JSON.parse(settings.closed_days) : [];
     renderClosedDays(closedDays);
     renderSpecialHours(settings.special_hours || {});
+    renderWaOfficial();
 
     // Templates de mensajes
     const tpls = settings.msg_templates ? JSON.parse(settings.msg_templates) : {};

@@ -46,4 +46,68 @@ router.post('/webhook', async (req, res) => {
   }
 });
 
+// ── Conexión de cada barbería (registro integrado de Meta) ───────────────────
+const auth = require('../middleware/auth');
+const wa   = require('../services/waOfficial');
+function ownerOnly(req, res, next) {
+  if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede conectar el WhatsApp oficial' });
+  next();
+}
+
+// GET /api/whatsapp/official/config — datos para abrir el registro de Meta (no son secretos)
+router.get('/official/config', auth, (req, res) => {
+  res.json({ app_id: wa.APP_ID, config_id: wa.CONFIG_ID, graph_version: wa.GRAPH_VER, ready: !!process.env.META_APP_SECRET });
+});
+
+// GET /api/whatsapp/official/status — si esta barbería ya conectó su número oficial
+router.get('/official/status', auth, async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT wa_official_phone_id, wa_official_waba_id, wa_official_phone, wa_official_name, wa_official_coexistence, wa_official_connected_at
+         FROM shops WHERE id=$1`, [req.shopId]);
+    const s = r.rows[0] || {};
+    res.json({
+      connected: !!s.wa_official_phone_id,
+      phone: s.wa_official_phone || null, name: s.wa_official_name || null,
+      coexistence: !!s.wa_official_coexistence, connected_at: s.wa_official_connected_at || null,
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/whatsapp/official/connect — { code, waba_id, phone_number_id, business_id, coexistence }
+router.post('/official/connect', auth, ownerOnly, async (req, res) => {
+  const b = req.body || {};
+  const clean = (v) => (v == null ? null : String(v).replace(/[^0-9]/g, '').slice(0, 40) || null);
+  try {
+    const c = await wa.connectFromCode({
+      code: typeof b.code === 'string' ? b.code.slice(0, 2000) : null,
+      wabaId: clean(b.waba_id), phoneId: clean(b.phone_number_id), businessId: clean(b.business_id),
+      coexistence: b.coexistence === true,
+    });
+    // El mismo número no puede quedar conectado a dos barberías
+    await pool.query(`UPDATE shops SET wa_official_phone_id=NULL, wa_official_token_enc=NULL WHERE wa_official_phone_id=$1 AND id<>$2`, [c.phoneId, req.shopId]);
+    await pool.query(
+      `UPDATE shops SET wa_official_waba_id=$1, wa_official_phone_id=$2, wa_official_business_id=$3, wa_official_phone=$4,
+              wa_official_name=$5, wa_official_token_enc=$6, wa_official_pin_enc=$7, wa_official_coexistence=$8, wa_official_connected_at=NOW()
+        WHERE id=$9`,
+      [c.wabaId, c.phoneId, c.businessId, c.phone, c.name, c.tokenEnc, c.pinEnc, c.coexistence, req.shopId]);
+    console.log(`[whatsapp-oficial] barbería ${req.shopId} conectó ${c.phone || c.phoneId}${c.registerWarning ? ' (registro: ' + c.registerWarning + ')' : ''}`);
+    res.json({ ok: true, connected: true, phone: c.phone, name: c.name, coexistence: c.coexistence, warning: c.registerWarning || null });
+  } catch (e) {
+    console.warn('[whatsapp-oficial:connect]', req.shopId, e.message);
+    res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.message || 'No se pudo conectar con Meta' });
+  }
+});
+
+// POST /api/whatsapp/official/disconnect — saca la conexión oficial de esta barbería
+router.post('/official/disconnect', auth, ownerOnly, async (req, res) => {
+  try {
+    await pool.query(
+      `UPDATE shops SET wa_official_waba_id=NULL, wa_official_phone_id=NULL, wa_official_business_id=NULL, wa_official_phone=NULL,
+              wa_official_name=NULL, wa_official_token_enc=NULL, wa_official_pin_enc=NULL, wa_official_coexistence=FALSE, wa_official_connected_at=NULL
+        WHERE id=$1`, [req.shopId]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 module.exports = router;

@@ -175,7 +175,7 @@
   }
 
   // ── Respuestas ──
-  var BLOCKED = /^\/(payments|push|media\/sign-upload|settings\/whatsapp\/connect|settings\/plan|auth\/register|notifications\/test|yield\/send-flash-offer|memberships\/\d+\/send-reminder|enterprise\/split-main-site|settings\/revenue-pin)/;
+  var BLOCKED = /^\/(payments|push|whatsapp\/official|media\/sign-upload|settings\/whatsapp\/connect|settings\/plan|auth\/register|notifications\/test|yield\/send-flash-offer|memberships\/\d+\/send-reminder|enterprise\/split-main-site|settings\/revenue-pin)/;
   var BLOCK_MSG = 'Esto no se puede usar en la demo. Creá tu cuenta gratis para probarlo de verdad.';
   function readBody(b) { try { return typeof b === 'string' ? JSON.parse(b) : (b || {}); } catch (e) { return {}; } }
   function nowHM() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
