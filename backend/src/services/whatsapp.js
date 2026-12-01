@@ -76,3 +76,26 @@ if (!REMOTE) {
     REMOTE: true,
   };
 }
+
+// ── WhatsApp oficial (Cloud API de Meta) ─────────────────────────────────────
+// Si la barbería conectó su número por la vía oficial, los mensajes salen por Meta (con plantilla
+// cuando hace falta) en vez de por la vinculación con QR. Las demás barberías siguen igual.
+// En el servicio aparte de WhatsApp (WPP_IS_WORKER) no se toca: ahí solo corre la vinculación por QR.
+if (process.env.WPP_IS_WORKER !== '1') {
+  const official = require('./waOfficialSend');
+  const base = module.exports;
+  const baseSend = base.sendText, baseHas = base.hasWhatsApp;
+  module.exports = Object.assign({}, base, {
+    sendText: async (shopId, phone, message, opts = {}) => {
+      if (await official.isConnected(shopId)) {
+        try { if (base.isOptedOut && await base.isOptedOut(shopId, phone)) { const e = new Error('El cliente pidió no recibir mensajes'); e.code = 'OPTED_OUT'; throw e; } }
+        catch (e) { if (e.code === 'OPTED_OUT') throw e; }
+        const r = await official.route(shopId, phone, message, opts);
+        if (r.handled) return r;
+      }
+      return baseSend(shopId, phone, message, opts);
+    },
+    hasWhatsApp: async (shopId) => (await official.isConnected(shopId)) || baseHas(shopId),
+    hasOfficial: official.isConnected,
+  });
+}

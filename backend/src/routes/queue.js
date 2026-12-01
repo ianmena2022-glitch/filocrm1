@@ -681,7 +681,8 @@ router.post('/next', auth, async (req, res) => {
       const msg = `¡Hola ${entry.client_name}! *Es tu turno* en ${shopName} 💈\n¡Vení ahora, te estamos esperando! ✂️`;
       try {
         const wpp = require('../services/whatsapp');
-        wpp.sendText(shopId, entry.client_phone, msg, { category: 'queue_call' }).catch(() => {});
+        wpp.sendText(shopId, entry.client_phone, msg, { category: 'queue_call',
+          template: { name: 'filo_fila_tu_turno', params: [entry.client_name, shopName] } }).catch(() => {});
       } catch (e) {
         // non-blocking, ignore
       }

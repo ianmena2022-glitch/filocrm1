@@ -1051,7 +1051,8 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
               minutesLimit: 60,
             });
             if (!msgCliente) msgCliente = `✂️ *${shopData.name}* — Reserva recibida\n\n👤 Hola ${client_name}! Tu turno del ${dateFormatted} a las *${time_start}* quedó *pendiente de seña*.\n\n💸 Para confirmar, enviá una seña de *$${senaAmount.toLocaleString('es-AR')}* al CVU/CBU:\n\n📲 *${senaCbu}*\n\n⏰ Tenés *60 minutos*. Si no se recibe, el turno queda libre.`;
-            await wpp.sendText(wppShopId, client_phone, msgCliente + cancelLine);
+            await wpp.sendText(wppShopId, client_phone, msgCliente + cancelLine, {
+              template: { name: 'filo_reserva_sena', params: [client_name, shopData.name, dateFormatted, time_start, '$' + Number(senaAmount || 0).toLocaleString('es-AR'), senaCbu] } });
             console.log(`[booking] WPP seña enviada OK a ${client_phone} via shop ${wppShopId}`);
           } catch(e) { console.error('[booking] WPP seña error:', e.message); }
         })();
@@ -1081,7 +1082,8 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
             serviceName: svcName || null,
           });
           if (!msg) msg = require('../services/msgVariants').bookingText({ nombre: client_name, shop: shopData.name, fecha: dateFormatted, hora: time_start, servicio: svcName || null });
-          await wpp.sendText(wppShopId, client_phone, msg + cancelLine, { category: 'booking_confirm' });
+          await wpp.sendText(wppShopId, client_phone, msg + cancelLine, { category: 'booking_confirm',
+            template: { name: 'filo_reserva_recibida', params: [client_name, shopData.name, dateFormatted, time_start] } });
         } catch (e) {
           if (e.code !== 'AUTO_DISABLED') console.error('Error notificando al cliente:', e.message);
         }

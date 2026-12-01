@@ -430,7 +430,8 @@ async function runAppointmentReminders({ ignoreQuietHours = false } = {}) {
       else msg = String(msg).replace(/(^|[^\p{L}])(hoy)(?![\p{L}])/giu, (all, pre, w) => pre + (w[0] === 'H' ? 'Mañana' : 'mañana'));
 
       try {
-        await wpp.sendText(a.shop_id, a.client_phone, msg, { category: 'reminders' });
+        await wpp.sendText(a.shop_id, a.client_phone, msg, { category: 'reminders',
+          template: { name: 'filo_recordatorio_turno', params: [nombre, a.shop_name || 'la barbería', tomorrow ? 'mañana' : 'hoy', hora] } });
         await markDone(a.id);
         sent++;
       } catch (e) {

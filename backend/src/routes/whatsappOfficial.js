@@ -39,6 +39,9 @@ router.post('/webhook', async (req, res) => {
         await pool.query(
           `INSERT INTO whatsapp_official_events (waba_id, phone_number_id, field, payload) VALUES ($1,$2,$3,$4)`,
           [String(entry.id || ''), change.value?.metadata?.phone_number_id || null, change.field || null, JSON.stringify(change.value || {})]);
+        // Mensajes de clientes (abren la ventana de 24 h) y estado de las plantillas
+        try { await require('../services/waOfficialSend').handleWebhookChange(String(entry.id || ''), change); }
+        catch (e) { console.error('[whatsapp-oficial:webhook] procesar:', e.message); }
       }
     }
   } catch (e) {
@@ -49,6 +52,7 @@ router.post('/webhook', async (req, res) => {
 // ── Conexión de cada barbería (registro integrado de Meta) ───────────────────
 const auth = require('../middleware/auth');
 const wa   = require('../services/waOfficial');
+const waTpl = require('../services/waOfficialTemplates');
 function ownerOnly(req, res, next) {
   if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede conectar el WhatsApp oficial' });
   next();
@@ -66,7 +70,9 @@ router.get('/official/status', auth, async (req, res) => {
       `SELECT wa_official_phone_id, wa_official_waba_id, wa_official_phone, wa_official_name, wa_official_coexistence, wa_official_connected_at
          FROM shops WHERE id=$1`, [req.shopId]);
     const s = r.rows[0] || {};
+    const templates = s.wa_official_phone_id ? await waTpl.statusFor(s.wa_official_waba_id).catch(() => []) : [];
     res.json({
+      templates,
       connected: !!s.wa_official_phone_id,
       phone: s.wa_official_phone || null, name: s.wa_official_name || null,
       coexistence: !!s.wa_official_coexistence, connected_at: s.wa_official_connected_at || null,
@@ -92,11 +98,24 @@ router.post('/official/connect', auth, ownerOnly, async (req, res) => {
         WHERE id=$9`,
       [c.wabaId, c.phoneId, c.businessId, c.phone, c.name, c.tokenEnc, c.pinEnc, c.coexistence, req.shopId]);
     console.log(`[whatsapp-oficial] barbería ${req.shopId} conectó ${c.phone || c.phoneId}${c.registerWarning ? ' (registro: ' + c.registerWarning + ')' : ''}`);
+    // Plantillas de avisos en la cuenta de la barbería (Meta las revisa; el webhook avisa cuando las aprueba)
+    waTpl.ensureTemplates(c.wabaId, wa.decrypt(c.tokenEnc)).catch(e => console.warn('[whatsapp-oficial] plantillas:', e.message));
     res.json({ ok: true, connected: true, phone: c.phone, name: c.name, coexistence: c.coexistence, warning: c.registerWarning || null });
   } catch (e) {
     console.warn('[whatsapp-oficial:connect]', req.shopId, e.message);
     res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.message || 'No se pudo conectar con Meta' });
   }
+});
+
+// POST /api/whatsapp/official/templates/sync — vuelve a crear las que falten y trae el estado de Meta
+router.post('/official/templates/sync', auth, ownerOnly, async (req, res) => {
+  try {
+    const r = await pool.query('SELECT wa_official_waba_id AS waba, wa_official_token_enc AS tok FROM shops WHERE id=$1', [req.shopId]);
+    const s = r.rows[0];
+    if (!s?.waba || !s?.tok) return res.status(400).json({ error: 'Primero conectá el WhatsApp oficial' });
+    await waTpl.ensureTemplates(s.waba, wa.decrypt(s.tok));
+    res.json({ ok: true, templates: await waTpl.statusFor(s.waba) });
+  } catch (e) { res.status(502).json({ error: e.message || 'No se pudo consultar a Meta' }); }
 });
 
 // POST /api/whatsapp/official/disconnect — saca la conexión oficial de esta barbería

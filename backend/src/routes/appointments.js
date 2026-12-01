@@ -636,7 +636,8 @@ router.put('/:id/status', auth, async (req, res) => {
             serviceName: appt.service_name || null,
           });
           if (!msg) msg = `✅ ¡Turno confirmado, ${client.name}! Te esperamos el ${fecha} a las ${hora}${appt.service_name ? ` para ${appt.service_name}` : ''}. Cualquier cambio avisanos. 💈`;
-          await wpp.sendText(wppShopId, client.phone, msg, { category: 'confirm' });
+          await wpp.sendText(wppShopId, client.phone, msg, { category: 'confirm',
+            template: { name: 'filo_turno_confirmado', params: [client.name, shopData.name, fecha, hora] } });
         }
       } catch (wppErr) {
         console.error('[appointments] Error enviando WPP confirmado:', wppErr.message);
@@ -694,7 +695,7 @@ router.put('/:id/status', auth, async (req, res) => {
     // Fix #3: usar enterprise owner para WPP si la sucursal no tiene socket propio
     if (status === 'completed' && !wasCompleted && appt.client_id) try {
       // Solo las columnas que se usan (SELECT * traía también la sesión de WhatsApp, que pesa)
-      const shop = await pool.query('SELECT points_per_peso, msg_templates FROM shops WHERE id=$1', [shopId]);
+      const shop = await pool.query('SELECT name, points_per_peso, msg_templates FROM shops WHERE id=$1', [shopId]);
       const shopData = shop.rows[0];
       const rawPpp = shopData.points_per_peso;
       const pointsPerPeso = (rawPpp === null || rawPpp === undefined || rawPpp === '') ? 0.01 : parseFloat(rawPpp);
@@ -756,7 +757,8 @@ router.put('/:id/status', auth, async (req, res) => {
           }
 
           msg = String(msg).replace(/https?:\/\/\S+/g, '').replace(/[ \t]+\n/g, '\n').trim();
-          await wpp.sendText(wppShopId, client.phone, msg, { category: 'thanks' });
+          await wpp.sendText(wppShopId, client.phone, msg, { category: 'thanks',
+            template: { name: 'filo_gracias_visita', params: [shopData.name || 'la barbería', client.name, pointsEarned, client.points] } });
         } catch(wppErr) {
           console.error('Error enviando WPP puntos:', wppErr.message);
         }
