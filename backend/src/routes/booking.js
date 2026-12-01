@@ -46,7 +46,19 @@ const manageUrl = (slug, apptId) => `${process.env.APP_URL || 'https://filocrm.c
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || '';
 
 // Franjas de atención del local para un día (en minutos). null = el local no atiende ese día
-function shopDayRanges(scheduleRaw, date) {
+// Horario especial de una fecha (reemplaza al semanal ese día). null = esa fecha no tiene horario especial.
+function specialDayRanges(specialRaw, date) {
+  let sp = specialRaw;
+  if (typeof sp === 'string') { try { sp = JSON.parse(sp); } catch { sp = null; } }
+  const day = sp && typeof sp === 'object' ? sp[date] : null;
+  if (!Array.isArray(day) || !day.length) return null;
+  const ranges = day.filter(r => r && r.start && r.end).map(r => ({ from: toMin(r.start), to: toMin(r.end) })).filter(r => r.to > r.from);
+  return ranges.length ? ranges : null;
+}
+
+function shopDayRanges(scheduleRaw, date, specialRaw) {
+  const special = specialDayRanges(specialRaw, date);
+  if (special) return special;
   const schedule = scheduleRaw ? (() => { try { return JSON.parse(scheduleRaw); } catch { return null; } })() : null;
   if (!schedule) return [{ from: 9 * 60, to: 20 * 60 }];
   const dayKey = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][new Date(date + 'T12:00:00').getDay()];
@@ -94,7 +106,7 @@ function isBarberAvailable(barberSchedule, date, timeStart, timeEnd) {
 router.get('/:slug', publicGetLimiter, async (req, res) => {
   try {
     const shop = await pool.query(
-      `SELECT id, name, city, address, phone, wpp_connected, schedule, home_service, allow_barber_choice, filo_plan, closed_days, is_enterprise_owner, enterprise_shared_wpp, sena_enabled, sena_pct, sena_alias, sena_cbu, is_branch, parent_enterprise_id, profile_photo_url, banner_photo_url, social_links, timezone
+      `SELECT id, name, city, address, phone, wpp_connected, schedule, home_service, allow_barber_choice, filo_plan, closed_days, special_hours, is_enterprise_owner, enterprise_shared_wpp, sena_enabled, sena_pct, sena_alias, sena_cbu, is_branch, parent_enterprise_id, profile_photo_url, banner_photo_url, social_links, timezone
        FROM shops WHERE booking_slug = $1
         AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`,
       [req.params.slug]
@@ -264,7 +276,7 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
 
     // Generar slots según horario configurado
     const shopFull = await pool.query(
-      'SELECT schedule, closed_days, allow_barber_choice, is_branch, parent_enterprise_id, slot_interval_minutes FROM shops WHERE id=$1',
+      'SELECT schedule, closed_days, special_hours, allow_barber_choice, is_branch, parent_enterprise_id, slot_interval_minutes FROM shops WHERE id=$1',
       [shopId]
     );
     const slotInterval = parseInt(shopFull.rows[0]?.slot_interval_minutes) || 30;
@@ -287,7 +299,11 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
     // workRanges: array de {from, to} en minutos — soporta franjas múltiples por día
     let workRanges = [{ from: 9 * 60, to: 20 * 60 }];
 
-    if (schedule) {
+    // Horario especial para esta fecha: reemplaza al semanal (aunque ese día de la semana esté cerrado)
+    const specialRanges = specialDayRanges(shopFull.rows[0]?.special_hours, date);
+    if (specialRanges) {
+      workRanges = specialRanges;
+    } else if (schedule) {
       const daySchedule = schedule[dayKey];
       if (!daySchedule || !daySchedule.active) {
         return res.json({ slots: [], duration, closed: true });
@@ -629,8 +645,8 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       }
     }
 
-    // Verificar que el día esté habilitado en el horario
-    if (shopData.schedule) {
+    // Verificar que el día esté habilitado en el horario (un horario especial de esa fecha lo habilita)
+    if (shopData.schedule && !specialDayRanges(shopData.special_hours, date)) {
       const schedule = (() => { try { return JSON.parse(shopData.schedule); } catch { return {}; } })();
       const dayNames = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
       const dayKey = dayNames[new Date(date + 'T12:00:00').getDay()];
@@ -710,7 +726,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
     // El turno tiene que caer dentro del horario del local y no puede ser una hora que ya pasó
     {
       const startMin = toMin(time_start);
-      const ranges = shopDayRanges(shopData.schedule, date) || [];
+      const ranges = shopDayRanges(shopData.schedule, date, shopData.special_hours) || [];
       if (!ranges.some(r => startMin >= r.from && startMin + duration <= r.to)) {
         return res.status(400).json({ error: 'Ese horario está fuera del horario de atención. Elegí otro.' });
       }

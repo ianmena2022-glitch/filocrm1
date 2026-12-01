@@ -1047,7 +1047,10 @@ function renderCalendar() {
 
     // Verificar si el día está habilitado en el horario
     const dayKey = dayKeys[date.getDay()];
-    const isWeeklyClosed = schedule ? !schedule[dayKey]?.active : date.getDay() === 0;
+    // Un horario especial en esa fecha la abre aunque ese día de la semana esté cerrado
+    const special = shopData?.special_hours && typeof shopData.special_hours === 'object' ? shopData.special_hours : {};
+    const hasSpecial = Array.isArray(special[dateStr]) && special[dateStr].length > 0;
+    const isWeeklyClosed = hasSpecial ? false : (schedule ? !schedule[dayKey]?.active : date.getDay() === 0);
     // Verificar si es día cerrado extraordinario
     const closedDays = shopData?.closed_days ? JSON.parse(shopData.closed_days) : [];
     const isExtraordinaryClosed = closedDays.includes(dateStr);

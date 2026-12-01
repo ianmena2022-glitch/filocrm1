@@ -120,7 +120,7 @@ router.get('/onboarding', auth, async (req, res) => {
 router.get('/', auth, async (req, res) => {
   async function doSelect(includeNotifPrefs) {
     const cols = `id, name, email, phone, city, address, calendly_url,
-              service_radius_km, churn_days, wpp_connected, logo_url, msg_templates, booking_slug, membership_plans, schedule, home_service, allow_barber_choice, closed_days,
+              service_radius_km, churn_days, wpp_connected, logo_url, msg_templates, booking_slug, membership_plans, schedule, home_service, allow_barber_choice, closed_days, special_hours,
               sena_enabled, sena_pct, sena_alias, sena_payment_method, timezone, slot_interval_minutes,
               revenue_pin_enabled, social_links${includeNotifPrefs ? ', notification_prefs' : ''}`;
     return pool.query(`SELECT ${cols} FROM shops WHERE id=$1`, [req.shopId]);
@@ -137,6 +137,35 @@ router.get('/', auth, async (req, res) => {
     }
     if (!result.rows.length) return res.status(404).json({ error: 'Shop no encontrado' });
     res.json(result.rows[0]);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /api/settings/special-hours — { special_hours: { "YYYY-MM-DD": [{ start, end }] } }
+// Horarios especiales por fecha (reemplazan al semanal ese día). Se descartan fechas pasadas y franjas inválidas.
+router.put('/special-hours', auth, ownerOnly, async (req, res) => {
+  const raw = req.body?.special_hours;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return res.status(400).json({ error: 'Formato inválido' });
+  const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
+  const toM = (v) => { const [h, m] = String(v).split(':').map(Number); return h * 60 + m; };
+  try {
+    const { getShopTz, shopDate } = require('../db/shopTz');
+    const today = shopDate(await getShopTz(req.shopId));
+    const clean = {};
+    for (const [date, ranges] of Object.entries(raw).slice(0, 200)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || !Array.isArray(ranges)) continue;
+      const ok = ranges.slice(0, 6).filter(r => r && hhmm(r.start) && hhmm(r.end) && toM(r.end) > toM(r.start))
+        .map(r => ({ start: r.start, end: r.end }))
+        .sort((a, b) => toM(a.start) - toM(b.start));
+      // Sin superposiciones entre franjas
+      if (ok.some((r, i) => i > 0 && toM(r.start) < toM(ok[i - 1].end))) {
+        return res.status(400).json({ error: `Las franjas del ${date.split('-').reverse().join('/')} se superponen` });
+      }
+      if (ok.length) clean[date] = ok;
+    }
+    await pool.query('UPDATE shops SET special_hours=$1::jsonb WHERE id=$2', [JSON.stringify(clean), req.shopId]);
+    res.json({ ok: true, special_hours: clean });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

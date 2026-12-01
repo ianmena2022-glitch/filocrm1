@@ -2362,6 +2362,21 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .svc-sup-add{margin-top:8px;background:transparent;border:1px dashed rgba(255,209,0,.45);color:var(--yellow,#FFD100);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;width:100%}
 .svc-sup-hint{font-size:11px;color:var(--gray);margin-top:6px;line-height:1.4}
 .svc-sup-empty{font-size:12px;color:var(--gray);padding:6px 0}
+
+/* Horarios especiales por fecha */
+.sp-date-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:9px 13px;color:#fff;font-size:14px;font-family:Barlow,sans-serif;outline:none;width:100%;max-width:260px}
+.sp-editor{margin-top:14px;padding:14px 16px;border-radius:12px;background:rgba(255,209,0,.05);border:1px solid rgba(255,209,0,.25)}
+.sp-editor-title{font-weight:700;font-size:14px;color:#fff}
+.sp-editor-sub{font-size:12px;color:var(--gray);margin-top:3px}
+.sp-ranges{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.sp-add{margin-top:8px;min-height:32px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,209,0,.3);background:rgba(255,209,0,.06);color:var(--yellow);font-size:12px;font-weight:700;cursor:pointer}
+.sp-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.sp-save{background:var(--yellow);color:#050d18;border:none;border-radius:9px;padding:10px 16px;font-weight:800;font-size:13px;cursor:pointer}
+.sp-cancel{background:transparent;border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);border-radius:9px;padding:10px 14px;font-size:13px;cursor:pointer}
+.sp-item{display:flex;align-items:center;gap:10px;padding:9px 13px;background:rgba(255,209,0,.05);border:1px solid rgba(255,209,0,.18);border-radius:9px}
+.sp-item .d{flex:1;min-width:0;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)}
+.sp-item .d span{display:block;font-weight:500;font-size:12px;color:var(--yellow);margin-top:2px}
+.sp-item button{background:none;border:none;cursor:pointer;font-size:13px;padding:4px 6px}
 </style>
 <link rel="stylesheet" href="/ui-fx.css?v=6">
 </head>
@@ -4187,8 +4202,8 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <!-- CFG-ITEM: Días no laborables -->
         <div class="cfg-item" data-cfg-item="closed-days">
           <div class="cfg-crumb">Mi barbería / Días no laborables</div>
-          <h2 class="cfg-item-title">Feriados y vacaciones</h2>
-          <p class="cfg-item-desc">Fechas específicas en las que no se aceptan reservas. Se bloquean en el calendario público.</p>
+          <h2 class="cfg-item-title">Feriados, vacaciones y horarios especiales</h2>
+          <p class="cfg-item-desc">Fechas en las que no abrís, o en las que abrís con otro horario. Se reflejan en el calendario público de reservas.</p>
         <!-- Días no laborables -->
         <div class="settings-section" style="padding:0;overflow:hidden">
           <div onclick="toggleTpl('cfg-closed-days-body')" style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;cursor:pointer">
@@ -4208,6 +4223,33 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
               </button>
             </div>
             <div id="closed-days-list" style="display:flex;flex-direction:column;gap:7px"></div>
+          </div>
+        </div>
+
+        <!-- Horario especial para una fecha -->
+        <div class="settings-section" style="padding:0;overflow:hidden;margin-top:14px">
+          <div onclick="toggleTpl('cfg-special-hours-body')" style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;cursor:pointer">
+            <div class="settings-section-title" style="margin-bottom:0">🕒 Horario especial para una fecha</div>
+            <span class="tpl-arrow" id="arrow-cfg-special-hours-body" style="color:var(--yellow);font-size:12px;transition:transform .2s">▼</span>
+          </div>
+          <div id="cfg-special-hours-body" style="display:none;padding:0 22px 18px">
+            <div style="font-size:13px;color:rgba(255,255,255,.45);margin-bottom:16px;line-height:1.5">
+              Elegí una fecha y cambiá el horario solo para ese día. Te mostramos el horario que ya tenés para ese día de la semana para que lo ajustes. También sirve para abrir un día que normalmente está cerrado.
+            </div>
+            <input type="date" id="sp-date" onchange="spPickDate()" class="sp-date-input">
+            <div id="sp-editor" class="sp-editor" style="display:none">
+              <div class="sp-editor-head">
+                <div class="sp-editor-title" id="sp-editor-title"></div>
+                <div class="sp-editor-sub" id="sp-editor-sub"></div>
+              </div>
+              <div id="sp-ranges" class="sp-ranges"></div>
+              <button type="button" class="sp-add" onclick="spAddRange()">+ Franja</button>
+              <div class="sp-actions">
+                <button type="button" class="sp-save" id="sp-save" onclick="spSave()">Guardar horario de este día</button>
+                <button type="button" class="sp-cancel" onclick="spCancel()">Cancelar</button>
+              </div>
+            </div>
+            <div id="special-hours-list" style="display:flex;flex-direction:column;gap:7px;margin-top:14px"></div>
           </div>
         </div>
 
@@ -9805,6 +9847,107 @@ async function saveClosedDays() {
   }
 }
 
+
+// ── HORARIOS ESPECIALES POR FECHA ───────────────────────────────────────────
+let _specialHours = {};   // { "YYYY-MM-DD": [{ start, end }] }
+let _spEditingDate = null;
+const SP_DAY_KEYS = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+const spLabel = (d) => { const t = new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+const spRangesText = (ranges) => (ranges || []).map(r => `${r.start} a ${r.end}`).join(' y ');
+
+function renderSpecialHours(obj) {
+  _specialHours = obj && typeof obj === 'object' ? obj : {};
+  const list = document.getElementById('special-hours-list');
+  if (!list) return;
+  const today = shopToday();
+  const dates = Object.keys(_specialHours).filter(d => d >= today).sort();
+  if (!dates.length) {
+    list.innerHTML = '<div style="font-size:13px;color:rgba(255,255,255,.3);padding:8px 0">Sin horarios especiales programados</div>';
+    return;
+  }
+  list.innerHTML = dates.map(d => `<div class="sp-item">
+      <div class="d">${spLabel(d)}<span>${escHtml(spRangesText(_specialHours[d]))}</span></div>
+      <button onclick="spEdit('${d}')" style="color:var(--yellow)" title="Editar">Editar</button>
+      <button onclick="spDelete('${d}')" style="color:rgba(255,67,67,.7);font-size:16px" title="Eliminar">✕</button>
+    </div>`).join('');
+}
+
+function spRowHtml(r) {
+  const timeStyle = `background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:5px 10px;color:var(--white);font-size:13px;outline:none;width:110px;box-sizing:border-box`;
+  return `<div class="sp-row" style="display:flex;align-items:center;gap:8px">
+      <input type="time" class="sp-start" value="${r.start}" style="${timeStyle}">
+      <span style="color:var(--gray);font-size:12px">a</span>
+      <input type="time" class="sp-end" value="${r.end}" style="${timeStyle}">
+      <button type="button" onclick="spRemoveRange(this)" title="Eliminar franja" aria-label="Eliminar franja"
+        style="width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,67,67,.4);background:rgba(255,67,67,.08);color:#ff8080;font-size:14px;line-height:1;cursor:pointer;padding:0;flex-shrink:0">−</button>
+    </div>`;
+}
+
+// Elegir fecha: se cargan las franjas que ya tiene (si tenía horario especial) o las del día de la semana
+function spPickDate(dateArg) {
+  const input = document.getElementById('sp-date');
+  const date = dateArg || input?.value;
+  if (!date) return;
+  if (date < shopToday()) { showToast('⚠️', 'Fecha pasada', 'Elegí una fecha de hoy en adelante'); input.value = ''; return; }
+  _spEditingDate = date;
+  if (input) input.value = date;
+  let weekly = null;
+  try { weekly = getScheduleFromUI()[SP_DAY_KEYS[new Date(date + 'T12:00:00').getDay()]]; } catch (_) {}
+  const weeklyOpen = !!(weekly && weekly.active);
+  const ranges = _specialHours[date] || (weeklyOpen ? weekly.ranges : [{ start: '09:00', end: '18:00' }]);
+  document.getElementById('sp-editor-title').textContent = spLabel(date);
+  let sub = weeklyOpen ? `Horario normal de ese día: ${spRangesText(weekly.ranges)}` : 'Ese día normalmente está cerrado: con este horario lo abrís solo esta vez.';
+  if (_specialHours[date]) sub = 'Ya tiene un horario especial. Cambialo y guardá.';
+  if ((_closedDays || []).includes(date)) sub += ' ⚠️ Esa fecha también está marcada como no laborable: mientras siga en esa lista, no se toman turnos.';
+  document.getElementById('sp-editor-sub').textContent = sub;
+  document.getElementById('sp-ranges').innerHTML = ranges.map(spRowHtml).join('');
+  document.getElementById('sp-editor').style.display = 'block';
+}
+function spEdit(date) { spPickDate(date); document.getElementById('sp-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function spAddRange() {
+  const box = document.getElementById('sp-ranges');
+  const rows = box.querySelectorAll('.sp-row');
+  const last = rows.length ? rows[rows.length - 1].querySelector('.sp-end').value : '09:00';
+  const [h, m] = last.split(':').map(Number);
+  const start = last, end = `${String(Math.min(23, h + 4)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  box.insertAdjacentHTML('beforeend', spRowHtml({ start, end }));
+}
+function spRemoveRange(btn) {
+  const box = document.getElementById('sp-ranges');
+  if (box.querySelectorAll('.sp-row').length <= 1) { showToast('⚠️', 'Tiene que quedar una franja', 'Si ese día no abrís, agregalo en Días no laborables'); return; }
+  btn.closest('.sp-row').remove();
+}
+function spCancel() {
+  _spEditingDate = null;
+  document.getElementById('sp-editor').style.display = 'none';
+  const input = document.getElementById('sp-date'); if (input) input.value = '';
+}
+async function spPersist(next, okMsg) {
+  const r = await api('PUT', '/settings/special-hours', { special_hours: next });
+  renderSpecialHours(r.special_hours || next);
+  showToast('✅', okMsg, '');
+}
+async function spSave() {
+  const date = _spEditingDate;
+  if (!date) return;
+  const toM = (v) => { const [h, m] = String(v || '').split(':').map(Number); return h * 60 + (m || 0); };
+  const ranges = [...document.querySelectorAll('#sp-ranges .sp-row')].map(r => ({ start: r.querySelector('.sp-start').value, end: r.querySelector('.sp-end').value }));
+  if (ranges.some(r => !r.start || !r.end || toM(r.end) <= toM(r.start))) return showToast('⚠️', 'Revisá las franjas', 'La hora de cierre tiene que ser después de la de apertura');
+  const sorted = [...ranges].sort((a, b) => toM(a.start) - toM(b.start));
+  if (sorted.some((r, i) => i > 0 && toM(r.start) < toM(sorted[i - 1].end))) return showToast('⚠️', 'Revisá las franjas', 'Las franjas se superponen');
+  const btn = document.getElementById('sp-save'); if (btn) btn.disabled = true;
+  try {
+    await spPersist({ ..._specialHours, [date]: sorted }, 'Horario especial guardado');
+    spCancel();
+  } catch (e) { showToast('❌', 'Error al guardar', e.message); }
+  finally { if (btn) btn.disabled = false; }
+}
+async function spDelete(date) {
+  const next = { ..._specialHours }; delete next[date];
+  try { await spPersist(next, 'Horario especial eliminado'); if (_spEditingDate === date) spCancel(); }
+  catch (e) { showToast('❌', 'Error al guardar', e.message); }
+}
+
 async function loadSettings() {
   try {
     window._paymentMethods = await api('GET', '/payment-methods').catch(() => window._paymentMethods || []);
@@ -9909,6 +10052,7 @@ async function loadSettings() {
     // Días no laborables
     const closedDays = settings.closed_days ? JSON.parse(settings.closed_days) : [];
     renderClosedDays(closedDays);
+    renderSpecialHours(settings.special_hours || {});
 
     // Templates de mensajes
     const tpls = settings.msg_templates ? JSON.parse(settings.msg_templates) : {};
