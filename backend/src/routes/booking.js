@@ -1220,6 +1220,52 @@ router.post('/:slug/turno/:token/cancel', reserveRateLimit, async (req, res) => 
   }
 });
 
+// GET /api/booking/:slug/mis-turnos?phone=... — "¿Querés modificar un turno?": los próximos turnos
+// de ese número en este local, con el link para cambiarlos o cancelarlos (sin el nombre del cliente)
+// Hasta 8 búsquedas cada 10 minutos por IP y local (para que no se puedan probar números en masa)
+const _myTurnsAttempts = new Map();
+function myTurnsRateLimit(req, res, next) {
+  const key = `${(req.ip || 'unknown')}:${req.params.slug}`, now = Date.now();
+  let e = _myTurnsAttempts.get(key);
+  if (!e || now > e.resetAt) e = { count: 0, resetAt: now + 10 * 60 * 1000 };
+  e.count++; _myTurnsAttempts.set(key, e);
+  if (_myTurnsAttempts.size > 5000) for (const [k, v] of _myTurnsAttempts) if (now > v.resetAt) _myTurnsAttempts.delete(k);
+  if (e.count > 8) { res.set('Retry-After', String(Math.ceil((e.resetAt - now) / 1000))); return res.status(429).json({ error: 'Demasiadas búsquedas. Esperá unos minutos.' }); }
+  next();
+}
+router.get('/:slug/mis-turnos', myTurnsRateLimit, async (req, res) => {
+  try {
+    const key = phoneKey(req.query.phone);
+    if (!key) return res.status(400).json({ error: 'Ingresá un número de WhatsApp válido' });
+    const shop = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
+    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    const shopId = shop.rows[0].id;
+    const today = shopDate(await getShopTz(shopId));
+    const q = await pool.query(
+      `SELECT a.id, a.shop_id, a.service_name, a.date::text AS date, a.time_start, a.time_end, a.status, a.barber_id,
+              b.name AS barber_name, s.name AS shop_name, s.address AS shop_address
+         FROM appointments a
+         JOIN clients c ON c.id = a.client_id
+         JOIN shops s ON s.id = a.shop_id
+         LEFT JOIN shops b ON b.id = a.barber_id
+        WHERE a.shop_id=$1 AND c.shop_id=$1 AND ${phoneMatchSql('c.phone', '$2')}
+          AND a.date >= $3::date AND a.status IN ('pending','confirmed','waiting_sena')
+        ORDER BY a.date, a.time_start
+        LIMIT 10`,
+      [shopId, key, today]);
+    const list = [];
+    for (const a of q.rows) {
+      const ok = await canCancel(a);
+      if (!ok) continue;   // de hoy pero ya empezó
+      list.push({ token: manageToken(a.id), ...publicAppt(a, ok) });
+    }
+    res.json({ appointments: list });
+  } catch (e) {
+    console.error('[booking mis-turnos]', e.message);
+    res.status(500).json({ error: 'No se pudieron buscar tus turnos.' });
+  }
+});
+
 // POST /api/booking/:slug/turno/:token/reschedule { date, time_start } — el cliente mueve su turno
 router.post('/:slug/turno/:token/reschedule', reserveRateLimit, async (req, res) => {
   try {

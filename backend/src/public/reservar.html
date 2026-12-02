@@ -301,6 +301,10 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
 .member-teaser{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;margin-bottom:14px;cursor:pointer;background:transparent;border:1px dashed rgba(255,209,0,.2);border-radius:10px;width:100%;transition:all .2s;font-size:13px;color:rgba(255,255,255,.45)}
 .member-teaser:hover{background:rgba(255,209,0,.04);border-color:rgba(255,209,0,.4);color:rgba(255,255,255,.7)}
 .member-teaser b{color:var(--y)}
+.myturns-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);margin-top:10px;text-align:left}
+.myturns-row b{display:block;font-size:15px;color:var(--w)}
+.myturns-row span{display:block;font-size:12.5px;color:rgba(255,255,255,.55);margin-top:3px;text-transform:none}
+.myturns-row button{flex:none;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,209,0,.45);background:rgba(255,209,0,.1);color:var(--y);font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
 .member-active-banner{background:rgba(255,209,0,.08);border:1px solid rgba(255,209,0,.3);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .member-active-info{display:flex;align-items:center;gap:10px}
 .member-active-text{font-size:14px;font-weight:700;color:var(--y)}
@@ -360,6 +364,9 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
       <button class="member-teaser" id="member-teaser" onclick="goToMemberLogin()">
         👑 ¿Sos miembro? <b>Usá tu membresía →</b>
       </button>
+      <button class="member-teaser" id="myturns-teaser" onclick="goToMyTurns()">
+        🔁 ¿Querés <b>modificar un turno? →</b>
+      </button>
       <button class="team-teaser" id="team-teaser" onclick="openTeamView()" style="display:none">
         ✂️ Conocé a <b>nuestro equipo →</b>
       </button>
@@ -382,6 +389,41 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
       </div>
       <button class="btn-primary" id="btn-next-service" onclick="goToDate()" disabled>Elegir fecha →</button>
       <button class="btn-back" id="btn-back-to-branch" onclick="goBackToBranch()" style="display:none">← Cambiar sucursal</button>
+    </div>
+
+    <!-- ¿Querés modificar un turno? (busca por WhatsApp) -->
+    <div id="screen-myturns" style="display:none">
+      <div class="card">
+        <div class="card-title">🔁 Modificar un turno</div>
+        <div style="font-size:14px;color:rgba(255,255,255,.55);margin-bottom:20px;line-height:1.6">
+          Ingresá el WhatsApp con el que reservaste y te mostramos tus próximos turnos para cambiarlos o cancelarlos.
+        </div>
+        <div class="form-field">
+          <label>Tu WhatsApp</label>
+          <div class="phone-input-row">
+            <select id="myturns-phone-prefix" class="phone-prefix-select" data-no-filo-select>
+              <option value="54">🇦🇷 +54</option>
+              <option value="55">🇧🇷 +55</option>
+              <option value="56">🇨🇱 +56</option>
+              <option value="598">🇺🇾 +598</option>
+              <option value="595">🇵🇾 +595</option>
+              <option value="591">🇧🇴 +591</option>
+              <option value="51">🇵🇪 +51</option>
+              <option value="57">🇨🇴 +57</option>
+              <option value="58">🇻🇪 +58</option>
+              <option value="593">🇪🇨 +593</option>
+              <option value="52">🇲🇽 +52</option>
+            </select>
+            <input type="tel" id="myturns-phone" placeholder="9 11 XXXX XXXX" inputmode="numeric"
+              onkeydown="if(event.key==='Enter')findMyTurns()"
+              style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px 16px;color:var(--w);font-size:15px;font-family:'Barlow',sans-serif;outline:none;transition:border-color .2s">
+          </div>
+        </div>
+        <div id="myturns-error" class="error-banner"></div>
+        <div id="myturns-list"></div>
+      </div>
+      <button class="btn-primary" id="btn-myturns" onclick="findMyTurns()">Buscar mis turnos</button>
+      <button class="btn-back" onclick="showScreen('service');setStep(1)">← Volver</button>
     </div>
 
     <!-- Member Login -->
@@ -893,6 +935,42 @@ function renderServices() {
     </div>
   `).join('');
   syncServiceSelection();
+}
+
+// ── ¿QUERÉS MODIFICAR UN TURNO? ──
+function goToMyTurns() {
+  document.getElementById('myturns-error').style.display = 'none';
+  document.getElementById('myturns-list').innerHTML = '';
+  showScreen('myturns');
+  setStep(1);
+  setTimeout(() => document.getElementById('myturns-phone')?.focus(), 50);
+}
+async function findMyTurns() {
+  const phone = getFullPhone('myturns-phone', 'myturns-phone-prefix');
+  const errEl = document.getElementById('myturns-error'), list = document.getElementById('myturns-list');
+  errEl.style.display = 'none'; list.innerHTML = '';
+  if (phone.replace(/\D/g, '').length < 10) { errEl.textContent = 'Ingresá un número de WhatsApp válido'; errEl.style.display = 'block'; return; }
+  const btn = document.getElementById('btn-myturns');
+  btn.disabled = true; btn.textContent = 'Buscando...';
+  try {
+    const res = await fetch(`${API}/mis-turnos?phone=${encodeURIComponent(phone)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'No se pudieron buscar tus turnos');
+    const items = data.appointments || [];
+    list.innerHTML = items.length
+      ? `<div style="margin-top:18px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.5)">Tus próximos turnos</div>` +
+        items.map(a => {
+          const fecha = new Date(a.date + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+          return `<div class="myturns-row"><div><b>${escapeHtmlT(a.service_name || 'Turno')}</b>
+            <span>📅 ${fecha} · ${escapeHtmlT(a.time_start)}${a.barber_name ? ' · ✂️ ' + escapeHtmlT(a.barber_name) : ''}</span></div>
+            <button type="button" onclick="openManage(${escapeHtmlT(JSON.stringify(a.token))})">Modificar</button></div>`;
+        }).join('')
+      : `<div class="no-slots" style="margin-top:16px">No encontramos turnos próximos con ese número.<br>Fijate que sea el mismo WhatsApp con el que reservaste.</div>`;
+  } catch (e) {
+    errEl.textContent = e.message; errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Buscar mis turnos';
+  }
 }
 
 // ── MEMBER FLOW ──
@@ -1450,7 +1528,7 @@ async function confirmReschedule(token) {
 
 // ── HELPERS ──
 function showScreen(name) {
-  ['branch','service','member-login','date','time','barber','form','sena','success','manage'].forEach(s => {
+  ['branch','service','member-login','myturns','date','time','barber','form','sena','success','manage'].forEach(s => {
     const el = document.getElementById('screen-' + s);
     if (el) el.style.display = s === name ? 'block' : 'none';
   });
