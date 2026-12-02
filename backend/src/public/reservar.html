@@ -257,6 +257,21 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
 .done-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 .done-btn{flex:1 1 140px;display:block;text-align:center;padding:13px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:600;text-decoration:none}
 .done-cancel{margin-top:16px;font-size:13px;color:rgba(255,255,255,.6);line-height:1.5}
+.manage-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.manage-btn{flex:1 1 140px;padding:13px 10px;border-radius:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;border:1px solid rgba(255,209,0,.45);background:rgba(255,209,0,.1);color:var(--y)}
+.manage-btn:hover{background:rgba(255,209,0,.18)}
+.manage-btn.danger{border-color:rgba(255,67,67,.45);background:rgba(255,67,67,.08);color:#ff8080}
+.manage-btn.danger:hover{background:rgba(255,67,67,.16)}
+.manage-btn:disabled{opacity:.5;cursor:wait}
+.rs-box{text-align:left;margin-top:16px}
+.rs-label{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.5);margin:14px 0 8px}
+.rs-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.rs-days::-webkit-scrollbar{display:none}
+.rs-day{flex:none;min-width:58px;padding:8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--w);cursor:pointer;text-align:center;font-family:inherit;transition:all .15s}
+.rs-day small{display:block;font-size:11px;color:rgba(255,255,255,.5);text-transform:capitalize}
+.rs-day b{display:block;font-size:18px;font-family:'Barlow Condensed',sans-serif}
+.rs-day.selected{background:var(--y);border-color:var(--y);color:var(--nk)}
+.rs-day.selected small{color:var(--nk)}
 .done-cancel a{color:var(--y);font-weight:700}
 .success-icon{font-size:72px;margin-bottom:20px;display:block}
 .success-title{font-family:'Oswald',sans-serif;font-size:32px;font-weight:700;margin-bottom:12px;color:var(--gr)}
@@ -1293,10 +1308,23 @@ function bookingExtras(data, appt) {
       ${mapsUrl ? `<a class="done-btn" href="${escapeHtmlT(mapsUrl)}" target="_blank" rel="noopener">📍 Cómo llegar</a>` : ''}
       ${reviewUrl(shopData.social_links) ? `<a class="done-btn" href="${reviewUrl(shopData.social_links)}" target="_blank" rel="noopener noreferrer">⭐ Dejanos tu reseña</a>` : ''}
     </div>
-    ${manageUrl ? `<div class="done-cancel">¿No podés venir? <a href="${escapeHtmlT(manageUrl)}">Cancelá tu turno acá</a>. Te lo mandamos también por WhatsApp.</div>` : ''}`;
+    ${manageUrl ? `<div class="manage-actions">
+      <button type="button" class="manage-btn" onclick="openManage(${escapeHtmlT(JSON.stringify(data.manage_token))}, 'reschedule')">🔁 Reagendar</button>
+      <button type="button" class="manage-btn danger" onclick="openManage(${escapeHtmlT(JSON.stringify(data.manage_token))}, 'cancel')">✕ Cancelar turno</button>
+    </div>
+    <div class="done-cancel">¿Te surgió algo? Podés cambiar o cancelar tu turno desde acá o desde el link que te mandamos por WhatsApp.</div>` : ''}`;
 }
 
 // ── Link del cliente para ver o cancelar su turno (?turno=...) ──
+// Desde la pantalla final: muestra el turno (y deja el link en la barra para poder volver)
+async function openManage(token, action) {
+  try { history.replaceState(null, '', `${location.pathname}?turno=${encodeURIComponent(token)}`); } catch (_) {}
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  await initManage(token);
+  if (action === 'reschedule' && _manageAppt?.can_cancel) startReschedule(token);
+  if (action === 'cancel' && _manageAppt?.can_cancel) cancelMyAppointment(token);
+}
+let _manageAppt = null;
 async function initManage(token) {
   document.getElementById('loading').style.display = 'none';
   document.getElementById('app').style.display = 'block';
@@ -1314,6 +1342,7 @@ async function initManage(token) {
 }
 
 function renderManage(a, token) {
+  _manageAppt = a;
   const fecha = new Date(a.date + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   const cancelled = a.status === 'cancelled';
   const titleEl = document.getElementById('manage-title');
@@ -1326,8 +1355,11 @@ function renderManage(a, token) {
       ${a.barber_name ? `✂️ Con ${escapeHtmlT(a.barber_name)}<br>` : ''}
       📍 ${escapeHtmlT(a.shop_name)}${a.shop_address ? ' — ' + escapeHtmlT(a.shop_address) : ''}
     </div>
-    ${a.can_cancel ? `<button class="btn-primary" id="btn-cancel-appt" style="background:#ff4343;color:#fff;box-shadow:none;margin-top:18px" onclick="cancelMyAppointment(${escapeHtmlT(JSON.stringify(token))})">Cancelar turno</button>` : ''}
-    ${!a.can_cancel && !cancelled ? `<div class="done-cancel">Este turno ya no se puede cancelar desde acá. Si necesitás cambiarlo, escribile al local.</div>` : ''}
+    ${a.can_cancel ? `<div class="manage-actions" id="manage-actions">
+      <button type="button" class="manage-btn" onclick="startReschedule(${escapeHtmlT(JSON.stringify(token))})">🔁 Reagendar</button>
+      <button type="button" class="manage-btn danger" id="btn-cancel-appt" onclick="cancelMyAppointment(${escapeHtmlT(JSON.stringify(token))})">✕ Cancelar turno</button>
+    </div><div id="rs-box"></div>` : ''}
+    ${!a.can_cancel && !cancelled ? `<div class="done-cancel">Este turno ya no se puede cambiar ni cancelar desde acá. Si lo necesitás, escribile al local.</div>` : ''}
     <a class="btn-back" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${location.pathname}">${cancelled ? 'Reservar otro turno' : 'Reservar otro turno →'}</a>`;
 }
 
@@ -1343,7 +1375,76 @@ async function cancelMyAppointment(token) {
     showToastPublic('Turno cancelado. ¡Gracias por avisar!');
   } catch (e) {
     showToastPublic(e.message, true);
-    if (btn) { btn.disabled = false; btn.textContent = 'Cancelar turno'; }
+    if (btn) { btn.disabled = false; btn.textContent = '✕ Cancelar turno'; }
+  }
+}
+
+// ── Reagendar: elegir otro día y horario para el mismo servicio (y el mismo barbero) ──
+let _rsDate = null, _rsTime = null;
+function rsYmd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function startReschedule(token) {
+  const box = document.getElementById('rs-box'); if (!box) return;
+  document.getElementById('manage-actions').style.display = 'none';
+  const days = [];
+  const d0 = new Date();
+  for (let i = 0; i < 30; i++) { const d = new Date(d0); d.setDate(d0.getDate() + i); days.push(d); }
+  const tk = escapeHtmlT(JSON.stringify(token));
+  box.innerHTML = `<div class="rs-box">
+      <div class="rs-label">Elegí el nuevo día</div>
+      <div class="rs-days">${days.map(d => `<button type="button" class="rs-day" data-date="${rsYmd(d)}" onclick="rsPickDay(${tk}, '${rsYmd(d)}')">
+        <small>${d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')}</small></button>`).join('')}</div>
+      <div id="rs-slots"></div>
+      <button type="button" class="btn-primary" id="rs-confirm" style="margin-top:16px;display:none" onclick="confirmReschedule(${tk})">Confirmar cambio</button>
+      <button type="button" class="btn-back" style="display:block;width:100%;margin-top:10px" onclick="renderManage(_manageAppt, ${tk})">Volver</button>
+    </div>`;
+  _rsDate = null; _rsTime = null;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function rsPickDay(token, date) {
+  _rsDate = date; _rsTime = null;
+  document.querySelectorAll('.rs-day').forEach(b => b.classList.toggle('selected', b.dataset.date === date));
+  document.getElementById('rs-confirm').style.display = 'none';
+  const el = document.getElementById('rs-slots');
+  el.innerHTML = '<div class="loading"><div class="spinner"></div>Cargando horarios...</div>';
+  try {
+    const res = await fetch(`${API}/available?${new URLSearchParams({ date, turno: token })}`);
+    const data = await res.json();
+    if (_rsDate !== date) return;   // eligió otro día mientras cargaba
+    if (!res.ok) throw new Error(data.error || 'No se pudieron cargar los horarios');
+    const mine = _manageAppt && _manageAppt.date === date ? _manageAppt.time_start : null;
+    const slots = (data.slots || []).filter(s => s !== mine);
+    el.innerHTML = slots.length
+      ? `<div class="rs-label">Elegí el horario</div><div class="slots-grid">${slots.map(s => `<button type="button" class="slot-btn" onclick="rsPickTime(this, '${s}')">${s}</button>`).join('')}</div>`
+      : `<div class="no-slots">😔 No hay horarios libres este día${_manageAppt?.barber_name ? ' con ' + escapeHtmlT(_manageAppt.barber_name) : ''}.<br>Probá con otra fecha.</div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="no-slots" style="color:var(--r)">${escapeHtmlT(e.message)}</div>`;
+  }
+}
+function rsPickTime(btn, time) {
+  _rsTime = time;
+  document.querySelectorAll('#rs-slots .slot-btn').forEach(b => b.classList.toggle('selected', b === btn));
+  const c = document.getElementById('rs-confirm');
+  const fecha = new Date(_rsDate + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  c.textContent = `Cambiar al ${fecha} a las ${time}`;
+  c.style.display = 'block';
+}
+async function confirmReschedule(token) {
+  if (!_rsDate || !_rsTime) return;
+  const c = document.getElementById('rs-confirm');
+  c.disabled = true; c.textContent = 'Cambiando...';
+  try {
+    const res = await fetch(`${API}/turno/${encodeURIComponent(token)}/reschedule`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: _rsDate, time_start: _rsTime }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'No se pudo cambiar el turno');
+    renderManage(data.appointment, token);
+    document.getElementById('manage-title').textContent = '¡Turno cambiado!';
+    showToastPublic('Listo, tu turno quedó en el nuevo horario.');
+  } catch (e) {
+    showToastPublic(e.message, true);
+    c.disabled = false; c.textContent = 'Confirmar cambio';
+    if (/no está disponible/.test(e.message)) rsPickDay(token, _rsDate);
   }
 }
 

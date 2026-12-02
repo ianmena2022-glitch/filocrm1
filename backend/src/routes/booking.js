@@ -250,12 +250,23 @@ router.get('/:slug/member-verify', publicGetLimiter, async (req, res) => {
 
 // GET /api/booking/:slug/available?date=YYYY-MM-DD&service_ids=X,Y (o service_id=X)
 // Devuelve los slots disponibles para una fecha y los servicios elegidos (la duración es la suma)
-router.get('/:slug/available', publicGetLimiter, async (req, res) => {
+router.get('/:slug/available', publicGetLimiter, (req, res) => availableHandler(req, res));
+async function availableHandler(req, res) {
   const { date } = req.query;
-  const serviceIds = requestedServiceIds(req.query);
+  let serviceIds = requestedServiceIds(req.query);
   // Si el cliente ya eligió con quién atenderse, solo los horarios de ese barbero
-  const onlyBarberId = parseInt(req.query.barber_id) || null;
+  let onlyBarberId = parseInt(req.query.barber_id) || null;
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha requerida' });
+  // Reagendar (?turno=<link del cliente>): mismos servicios y mismo barbero del turno, y el propio
+  // turno no cuenta como ocupado (así puede moverlo a un horario que se pisa con el actual)
+  let excludeId = null;
+  if (req.query.turno) {
+    const own = await loadManagedAppt(req.params.slug, String(req.query.turno)).catch(() => null);
+    if (!own) return res.status(404).json({ error: 'No encontramos ese turno.' });
+    excludeId = own.id;
+    serviceIds = Array.isArray(own.service_ids) && own.service_ids.length ? own.service_ids.slice(0, MAX_BOOKING_SERVICES) : (own.service_id ? [own.service_id] : []);
+    onlyBarberId = own.barber_id || null;
+  }
 
   try {
     const shop = await pool.query(
@@ -361,18 +372,18 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
           // Turnos ocupados por barbero ese día
           const occupiedByBarber = await pool.query(
             `SELECT barber_id, time_start, time_end FROM appointments
-             WHERE shop_id=$1 AND date=$2 AND barber_id IS NOT NULL
+             WHERE shop_id=$1 AND date=$2 AND barber_id IS NOT NULL AND id IS DISTINCT FROM $3::int
                AND status NOT IN ('cancelled','noshow')
                AND NOT (status = 'waiting_sena' AND sena_expires_at IS NOT NULL AND sena_expires_at < NOW())`,
-            [shopId, date]
+            [shopId, date, excludeId]
           );
           // Turnos sin barbero asignado (p.ej. los atiende el dueño): ocupan un lugar cada uno
           const unassignedQ = await pool.query(
             `SELECT time_start, time_end FROM appointments
-             WHERE shop_id=$1 AND date=$2 AND barber_id IS NULL
+             WHERE shop_id=$1 AND date=$2 AND barber_id IS NULL AND id IS DISTINCT FROM $3::int
                AND status NOT IN ('cancelled','noshow')
                AND NOT (status = 'waiting_sena' AND sena_expires_at IS NOT NULL AND sena_expires_at < NOW())`,
-            [shopId, date]
+            [shopId, date, excludeId]
           );
           unassignedRanges = unassignedQ.rows.map(a => {
             const [sh, sm] = String(a.time_start).split(':').map(Number);
@@ -403,10 +414,10 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
     if (!barberMap) {
       const occupied = await pool.query(
         `SELECT time_start, time_end FROM appointments
-         WHERE shop_id=$1 AND date=$2
+         WHERE shop_id=$1 AND date=$2 AND id IS DISTINCT FROM $3::int
            AND status NOT IN ('cancelled','noshow')
            AND NOT (status = 'waiting_sena' AND sena_expires_at IS NOT NULL AND sena_expires_at < NOW())`,
-        [shopId, date]
+        [shopId, date, excludeId]
       );
       occupiedRanges = occupied.rows.map(a => {
         const [sh, sm] = String(a.time_start).split(':').map(Number);
@@ -468,7 +479,7 @@ router.get('/:slug/available', publicGetLimiter, async (req, res) => {
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
-});
+}
 
 // GET /api/booking/:slug/barber-busy?date=YYYY-MM-DD&time=HH:MM&duration=30
 // Devuelve los IDs de barberos que ya tienen turno en ese slot
@@ -1122,7 +1133,7 @@ async function loadManagedAppt(slug, token) {
   const apptId = parseManageToken(token);
   if (!apptId) return null;
   const q = await pool.query(
-    `SELECT a.id, a.shop_id, a.client_id, a.service_name, a.date::text AS date, a.time_start, a.time_end, a.status, a.barber_id,
+    `SELECT a.id, a.shop_id, a.client_id, a.service_id, a.service_ids, a.service_name, a.date::text AS date, a.time_start, a.time_end, a.status, a.barber_id,
             b.name AS barber_name, s.name AS shop_name, s.address AS shop_address, s.parent_enterprise_id
        FROM appointments a
        JOIN shops s ON s.id = a.shop_id
@@ -1206,6 +1217,60 @@ router.post('/:slug/turno/:token/cancel', reserveRateLimit, async (req, res) => 
   } catch (e) {
     console.error('[booking cancel]', e.message);
     res.status(500).json({ error: 'No se pudo cancelar el turno.' });
+  }
+});
+
+// POST /api/booking/:slug/turno/:token/reschedule { date, time_start } — el cliente mueve su turno
+router.post('/:slug/turno/:token/reschedule', reserveRateLimit, async (req, res) => {
+  try {
+    const appt = await loadManagedAppt(req.params.slug, req.params.token);
+    if (!appt) return res.status(404).json({ error: 'No encontramos ese turno.' });
+    if (!(await canCancel(appt))) {
+      return res.status(409).json({ error: appt.status === 'cancelled' ? 'Este turno está cancelado. Reservá uno nuevo.' : 'Este turno ya no se puede cambiar. Escribile al local.' });
+    }
+    const date = String(req.body?.date || ''), time = String(req.body?.time_start || '').slice(0, 5);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return res.status(400).json({ error: 'Elegí día y horario.' });
+    if (date === appt.date && time === String(appt.time_start).slice(0, 5)) return res.status(400).json({ error: 'Es el mismo horario que ya tenés.' });
+
+    // Mismo cálculo de horarios libres que ve el cliente (sin contar su propio turno)
+    let avail = null, code = 200;
+    await availableHandler(
+      { params: { slug: req.params.slug }, query: { date, turno: req.params.token } },
+      { status(c) { code = c; return this; }, json(b) { avail = b; return this; } });
+    if (code !== 200 || !avail || !Array.isArray(avail.slots)) return res.status(code === 200 ? 500 : code).json({ error: avail?.error || 'No se pudieron revisar los horarios.' });
+    if (!avail.slots.includes(time)) return res.status(409).json({ error: 'Ese horario ya no está disponible. Elegí otro.' });
+
+    const end = toMin(time) + (parseInt(avail.duration) || 30);
+    const timeEnd = `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+    const upd = await pool.query(
+      `UPDATE appointments SET date=$2, time_start=$3, time_end=$4, reminder_sent_at=NULL
+        WHERE id=$1 AND status IN ('pending','confirmed','waiting_sena') RETURNING id`,
+      [appt.id, date, time, timeEnd]);
+    if (!upd.rows.length) return res.status(409).json({ error: 'Este turno ya no se puede cambiar. Escribile al local.' });
+
+    const before = `${appt.date} ${String(appt.time_start).slice(0, 5)}`;
+    try {
+      require('../services/sse').emitWithParent(appt.shop_id, appt.parent_enterprise_id, 'appointment.updated', {
+        id: appt.id, shop_id: appt.shop_id, status: appt.status, date, time_start: time, barber_id: appt.barber_id,
+      });
+    } catch (_) {}
+    try {
+      const recipients = [appt.shop_id];
+      if (appt.barber_id) recipients.push(appt.barber_id);
+      await require('../services/notifications').createMany(recipients, {
+        shopId: appt.shop_id,
+        type: 'appointment.rescheduled',
+        title: 'Turno reagendado por el cliente',
+        body: [appt.service_name, `${before} → ${date} ${time}`].filter(Boolean).join(' · '),
+        icon: '🔁',
+        link: '/app#agenda',
+      });
+    } catch (e) { console.error('[booking reschedule] notif:', e.message); }
+
+    res.json({ ok: true, appointment: publicAppt({ ...appt, date, time_start: time, time_end: timeEnd }, true) });
+  } catch (e) {
+    console.error('[booking reschedule]', e.message);
+    res.status(500).json({ error: 'No se pudo cambiar el turno.' });
   }
 });
 
