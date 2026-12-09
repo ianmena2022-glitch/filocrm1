@@ -1,5 +1,6 @@
 // Antes de cargar Baileys: que libsignal no imprima sesiones con claves privadas en los logs
-require('./quietSignalLogs').install();
+const _quietSignal = require('./quietSignalLogs');
+_quietSignal.install();
 
 // Baileys v7 — ESM-only, lazy dynamic import desde CJS
 let _baileys = null;
@@ -882,7 +883,13 @@ async function handleComprobanteMedia(shopId, phone, remoteJid, sock, mediaType,
 }
 
 // Conectar o reconectar WhatsApp
-async function connect(shopId, onQR, onConnected, onDisconnected) {
+// Todo lo que pase dentro de la conexión (incluidos los mensajes de la librería de cifrado)
+// queda asociado a este negocio, para poder decir en los logs de qué negocio vienen.
+function connect(shopId, onQR, onConnected, onDisconnected) {
+  return _quietSignal.shopContext.run({ shopId }, () => _connect(shopId, onQR, onConnected, onDisconnected));
+}
+
+async function _connect(shopId, onQR, onConnected, onDisconnected) {
   // Cargar Baileys v7 (ESM)
   const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } = await getBaileys();
 

@@ -4,6 +4,42 @@
 // los logs de Railway. Acá se reemplazan esos mensajes por una línea corta, sin objetos ni claves.
 // Se instala una sola vez, antes de cargar Baileys.
 
+const { AsyncLocalStorage } = require('async_hooks');
+
+// Contexto del negocio: whatsapp-core corre cada conexión dentro de shopContext.run({shopId}),
+// así los mensajes de la librería se pueden atribuir a un negocio.
+const shopContext = new AsyncLocalStorage();
+
+// Los "Bad MAC" / "Failed to decrypt" (mensajes entrantes que no se pudieron descifrar porque
+// las claves de ese chat quedaron viejas) llegaban de a cientos, cada uno como error suelto.
+// Se cuentan por negocio y se imprime un solo aviso por minuto.
+const FLUSH_MS = 60 * 1000;
+const decryptCounts = new Map(); // shopId|'?' -> {badMac, failed}
+let flushTimer = null;
+let origWarn = console.warn.bind(console);
+
+function countDecrypt(kind) {
+  const ctx = shopContext.getStore();
+  const key = ctx && ctx.shopId != null ? String(ctx.shopId) : '?';
+  const c = decryptCounts.get(key) || { badMac: 0, failed: 0 };
+  c[kind]++;
+  decryptCounts.set(key, c);
+  if (!flushTimer) {
+    flushTimer = setTimeout(flushDecrypt, FLUSH_MS);
+    if (flushTimer.unref) flushTimer.unref();
+  }
+}
+
+function flushDecrypt() {
+  flushTimer = null;
+  if (!decryptCounts.size) return;
+  const parts = [...decryptCounts.entries()]
+    .sort((a, b) => (b[1].badMac + b[1].failed) - (a[1].badMac + a[1].failed))
+    .map(([k, c]) => `negocio ${k}: ${c.badMac} Bad MAC${c.failed ? `, ${c.failed} sin descifrar` : ''}`);
+  decryptCounts.clear();
+  origWarn(`[signal] aviso: mensajes entrantes que no se pudieron descifrar en el último minuto → ${parts.join(' · ')}`);
+}
+
 const SIGNAL_MSGS = [
   'Closing session', 'Opening session', 'Removing old closed session', 'Session already closed',
   'Session already open', 'Migrating session', 'Closing open session in favor of incoming prekey bundle',
@@ -20,12 +56,15 @@ function looksLikeSignalObject(v) {
 function install() {
   if (global.__filoQuietSignalLogs) return;
   global.__filoQuietSignalLogs = true;
+  origWarn = console.warn.bind(console);
 
   for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
     const orig = console[level].bind(console);
     console[level] = (...args) => {
       const first = typeof args[0] === 'string' ? args[0] : '';
-      // "Session error:Error: Bad MAC" + stack → una línea
+      // "Session error:Error: Bad MAC" / "Failed to decrypt…" → se cuentan y se resumen por minuto
+      if (first.startsWith('Session error:') && /Bad MAC/.test(first)) return countDecrypt('badMac');
+      if (first.startsWith('Failed to decrypt message with any known session')) return countDecrypt('failed');
       if (first.startsWith('Session error:')) {
         return orig(`[signal] ${first.split('\n')[0].replace(/^Session error:\s*/, 'error de sesión: ')}`);
       }
@@ -38,4 +77,4 @@ function install() {
   }
 }
 
-module.exports = { install, looksLikeSignalObject };
+module.exports = { install, looksLikeSignalObject, shopContext, flushDecrypt };
