@@ -120,7 +120,7 @@ router.get('/onboarding', auth, async (req, res) => {
 router.get('/', auth, async (req, res) => {
   async function doSelect(includeNotifPrefs) {
     const cols = `id, name, email, phone, city, address, calendly_url,
-              service_radius_km, churn_days, wpp_connected, logo_url, msg_templates, booking_slug, membership_plans, schedule, home_service, allow_barber_choice, closed_days, special_hours,
+              service_radius_km, churn_days, wpp_connected, logo_url, msg_templates, booking_slug, membership_plans, schedule, home_service, allow_barber_choice, closed_days, special_hours, barber_closed_days, barber_special_hours,
               sena_enabled, sena_pct, sena_alias, sena_payment_method, timezone, slot_interval_minutes,
               revenue_pin_enabled, social_links${includeNotifPrefs ? ', notification_prefs' : ''}`;
     return pool.query(`SELECT ${cols} FROM shops WHERE id=$1`, [req.shopId]);
@@ -166,6 +166,47 @@ router.put('/special-hours', auth, ownerOnly, async (req, res) => {
     }
     await pool.query('UPDATE shops SET special_hours=$1::jsonb WHERE id=$2', [JSON.stringify(clean), req.shopId]);
     res.json({ ok: true, special_hours: clean });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /api/settings/barber-days — { barber_closed_days: { fecha: [ids] }, barber_special_hours: { fecha: { id: [{start,end}] } } }
+// Días libres y horarios especiales de barberos puntuales. Solo barberos de este local; se descartan fechas pasadas.
+router.put('/barber-days', auth, ownerOnly, async (req, res) => {
+  const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
+  const toM = (v) => { const [h, m] = String(v).split(':').map(Number); return h * 60 + m; };
+  const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  try {
+    const { getShopTz, shopDate } = require('../db/shopTz');
+    const today = shopDate(await getShopTz(req.shopId));
+    const me = await pool.query('SELECT parent_enterprise_id FROM shops WHERE id=$1', [req.shopId]);
+    const owners = [req.shopId, me.rows[0]?.parent_enterprise_id].filter(Boolean);
+    const bq = await pool.query('SELECT id FROM shops WHERE is_barber=TRUE AND parent_shop_id = ANY($1::int[])', [owners]);
+    const valid = new Set(bq.rows.map(r => String(r.id)));
+    const okDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today;
+    const closed = {};
+    for (const [d, ids] of Object.entries(isObj(req.body?.barber_closed_days) ? req.body.barber_closed_days : {}).slice(0, 400)) {
+      if (!okDate(d) || !Array.isArray(ids)) continue;
+      const list = [...new Set(ids.map(String))].filter(id => valid.has(id)).map(Number);
+      if (list.length) closed[d] = list;
+    }
+    const special = {};
+    for (const [d, byBarber] of Object.entries(isObj(req.body?.barber_special_hours) ? req.body.barber_special_hours : {}).slice(0, 400)) {
+      if (!okDate(d) || !isObj(byBarber)) continue;
+      for (const [id, ranges] of Object.entries(byBarber)) {
+        if (!valid.has(String(id)) || !Array.isArray(ranges)) continue;
+        const ok = ranges.slice(0, 6).filter(r => r && hhmm(r.start) && hhmm(r.end) && toM(r.end) > toM(r.start))
+          .map(r => ({ start: r.start, end: r.end })).sort((a, b) => toM(a.start) - toM(b.start));
+        if (ok.some((r, i) => i > 0 && toM(r.start) < toM(ok[i - 1].end))) {
+          return res.status(400).json({ error: `Las franjas del ${d.split('-').reverse().join('/')} se superponen` });
+        }
+        if (ok.length) (special[d] = special[d] || {})[String(id)] = ok;
+      }
+    }
+    await pool.query('UPDATE shops SET barber_closed_days=$1::jsonb, barber_special_hours=$2::jsonb WHERE id=$3',
+      [JSON.stringify(closed), JSON.stringify(special), req.shopId]);
+    res.json({ ok: true, barber_closed_days: closed, barber_special_hours: special });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

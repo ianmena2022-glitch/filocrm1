@@ -1142,13 +1142,16 @@ function renderCalendar() {
     const dayKey = dayKeys[date.getDay()];
     // Un horario especial en esa fecha la abre aunque ese día de la semana esté cerrado
     const special = shopData?.special_hours && typeof shopData.special_hours === 'object' ? shopData.special_hours : {};
-    const hasSpecial = Array.isArray(special[dateStr]) && special[dateStr].length > 0;
+    // También la abre el horario especial de un barbero (si hay uno elegido, tiene que ser el suyo)
+    const barberSpecial = selectedBarber ? Array.isArray(selectedBarber.date_overrides?.[dateStr])
+      : (shopData?.barber_special_dates || []).includes(dateStr);
+    const hasSpecial = (Array.isArray(special[dateStr]) && special[dateStr].length > 0) || barberSpecial;
     const isWeeklyClosed = hasSpecial ? false : (schedule ? !schedule[dayKey]?.active : date.getDay() === 0);
     // Verificar si es día cerrado extraordinario
     const closedDays = shopData?.closed_days ? JSON.parse(shopData.closed_days) : [];
     const isExtraordinaryClosed = closedDays.includes(dateStr);
     // El barbero elegido no trabaja ese día de la semana
-    const barberOff = !!(selectedBarber && selectedBarber.barber_schedule && !isBarberAvailableClient(selectedBarber.barber_schedule, dateStr, null));
+    const barberOff = !!(selectedBarber && !isBarberAvailableClient(selectedBarber, dateStr, null));
     const isClosed = isWeeklyClosed || isExtraordinaryClosed || barberOff;
     const disabled = isPast || isClosed;
 
@@ -1617,7 +1620,31 @@ function hideError() {
 }
 
 // Verifica si un barbero trabaja en la fecha+hora seleccionada
-function isBarberAvailableClient(barberSchedule, date, timeStart) {
+// b: el barbero (usa su horario semanal y los días libres / horarios especiales que le cargó el dueño)
+function isBarberAvailableClient(b, date, timeStart) {
+  const ov = b && b.date_overrides ? b.date_overrides[date] : undefined;
+  if (ov === false) return false;
+  if (Array.isArray(ov) && ov.length) return !timeStart || ov.some(r => timeStart >= r.start && timeStart < r.end);
+  // Día que el local cierra y solo abre por el horario especial de otros barberos
+  if ((shopData?.barber_special_dates || []).includes(date) && !(shopData?.special_hours || {})[date]) {
+    try {
+      const sc = shopData.schedule ? JSON.parse(shopData.schedule) : null;
+      const k = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][new Date(date + 'T12:00:00').getDay()];
+      if (sc && !sc[k]?.active) return false;
+    } catch (_) {}
+  }
+  const barberSchedule = b && b.barber_schedule;
+  // Sin horario propio: atiende en el horario del local (aunque otro barbero tenga horario especial ese día)
+  if (!barberSchedule && timeStart && (shopData?.barber_special_dates || []).includes(date)) {
+    try {
+      const sp = (shopData?.special_hours || {})[date];
+      const sc = shopData.schedule ? JSON.parse(shopData.schedule) : null;
+      const k = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][new Date(date + 'T12:00:00').getDay()];
+      const day = sc && sc[k];
+      const ranges = Array.isArray(sp) && sp.length ? sp : (day ? (day.ranges || [{ start: day.start || '09:00', end: day.end || '20:00' }]) : [{ start: '09:00', end: '20:00' }]);
+      return ranges.some(r => timeStart >= r.start && timeStart < r.end);
+    } catch (_) {}
+  }
   if (!barberSchedule) return true;
   const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const d = new Date(date + 'T12:00:00');
@@ -1666,13 +1693,13 @@ async function renderBarbers() {
   } catch(e) { /* ignorar, mostrar todos disponibles */ }
 
   const noneAvailable = barbers.every(b => {
-    if (!isBarberAvailableClient(b.barber_schedule, selectedDate, selectedTime)) return true;
+    if (!isBarberAvailableClient(b, selectedDate, selectedTime)) return true;
     if (busyIds.has(b.id)) return true;
     return false;
   });
 
   grid.innerHTML = barbers.map(b => {
-    const worksThisDay = isBarberAvailableClient(b.barber_schedule, selectedDate, selectedTime);
+    const worksThisDay = isBarberAvailableClient(b, selectedDate, selectedTime);
     const isBusy = busyIds.has(b.id);
     const available = worksThisDay && !isBusy;
     const unavailableStyle = available ? '' : 'opacity:0.4;pointer-events:none;filter:grayscale(1)';
@@ -1784,7 +1811,7 @@ async function selectFirstAvailableBarberPublic() {
 
     // 2. Filtrar disponibles (trabajan ese día y no están ocupados)
     const available = barbers.filter(b =>
-      isBarberAvailableClient(b.barber_schedule, selectedDate, selectedTime) && !busyIds.has(String(b.id))
+      isBarberAvailableClient(b, selectedDate, selectedTime) && !busyIds.has(String(b.id))
     );
     if (!available.length) return showToastPublic('⚠️ Ningún profesional disponible a esa hora', true);
 

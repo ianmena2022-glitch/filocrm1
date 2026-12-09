@@ -2374,6 +2374,17 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .sp-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .sp-save{background:var(--yellow);color:#050d18;border:none;border-radius:9px;padding:10px 16px;font-weight:800;font-size:13px;cursor:pointer}
 .sp-cancel{background:transparent;border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);border-radius:9px;padding:10px 14px;font-size:13px;cursor:pointer}
+.bd-scope{margin:0 0 12px}
+.bd-scope-modes{display:inline-flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:3px}
+.bd-scope-modes button{background:none;border:none;color:rgba(255,255,255,.55);font:600 12.5px Barlow,sans-serif;padding:7px 12px;border-radius:8px;cursor:pointer}
+.bd-scope-modes button.on{background:var(--yellow);color:#111}
+.bd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bd-chip{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.7);font:600 12.5px Barlow,sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer}
+.bd-chip.on{background:rgba(255,209,0,.14);border-color:var(--yellow);color:var(--yellow)}
+.bd-who{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;color:#111;background:var(--yellow);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:1px}
+.sp-item .d span.bd-who{display:inline-block;font-size:11px;font-weight:700;color:#111;margin-top:0}
+.sp-item .d span.bd-who.all{color:rgba(255,255,255,.7)}
+.bd-who.all{background:rgba(255,255,255,.12);color:rgba(255,255,255,.7)}
 .sp-item{display:flex;align-items:center;gap:10px;padding:9px 13px;background:rgba(255,209,0,.05);border:1px solid rgba(255,209,0,.18);border-radius:9px}
 .sp-item .d{flex:1;min-width:0;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)}
 .sp-item .d span{display:block;font-weight:500;font-size:12px;color:var(--yellow);margin-top:2px}
@@ -4252,6 +4263,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <div style="font-size:13px;color:rgba(255,255,255,.45);margin-bottom:16px;line-height:1.5">
               Programá fechas extraordinarias en que la barbería no abre — feriados, vacaciones, etc. No aparecerán disponibles en el sistema de reservas.
             </div>
+            <div id="cd-scope" class="bd-scope"></div>
             <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
               <input type="date" id="closed-day-input"
                 style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:9px 13px;color:#fff;font-size:14px;font-family:Barlow,sans-serif;outline:none;flex:1;min-width:150px">
@@ -4274,6 +4286,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <div style="font-size:13px;color:rgba(255,255,255,.45);margin-bottom:16px;line-height:1.5">
               Elegí una fecha y cambiá el horario solo para ese día. Te mostramos el horario que ya tenés para ese día de la semana para que lo ajustes. También sirve para abrir un día que normalmente está cerrado.
             </div>
+            <div id="sp-scope" class="bd-scope"></div>
             <input type="date" id="sp-date" onchange="spPickDate()" class="sp-date-input">
             <div id="sp-editor" class="sp-editor" style="display:none">
               <div class="sp-editor-head">
@@ -9855,26 +9868,90 @@ function renderClosedDays(days) {
   _closedDays = [...(days || [])].sort();
   const list = document.getElementById('closed-days-list');
   if (!list) return;
-  if (!_closedDays.length) {
+  const today = shopToday();
+  const rows = _closedDays.map(d => ({ d, ids: null }))
+    .concat(Object.keys(_barberClosed).filter(d => d >= today).map(d => ({ d, ids: _barberClosed[d] })))
+    .sort((a, b) => a.d.localeCompare(b.d));
+  if (!rows.length) {
     list.innerHTML = '<div style="font-size:13px;color:rgba(255,255,255,.3);padding:8px 0">Sin días no laborables programados</div>';
     return;
   }
-  list.innerHTML = _closedDays.map(d => {
+  list.innerHTML = rows.map(({ d, ids }) => {
     const label = new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:rgba(255,67,67,.06);border:1px solid rgba(255,67,67,.15);border-radius:9px">
-      <span style="font-size:13px;font-weight:600;color:rgba(255,255,255,.75)">${label}</span>
-      <button onclick="removeClosedDay('${d}')" style="background:none;border:none;color:rgba(255,67,67,.6);font-size:16px;cursor:pointer;padding:0 4px;line-height:1" title="Eliminar">✕</button>
+    const who = ids ? `<span class="bd-who">${escHtml(ids.map(bdName).join(', '))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda la barbería</span>' : '');
+    const del = ids ? `removeBarberClosed('${d}')` : `removeClosedDay('${d}')`;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:rgba(255,67,67,.06);border:1px solid rgba(255,67,67,.15);border-radius:9px">
+      <span style="font-size:13px;font-weight:600;color:rgba(255,255,255,.75)">${label}${who}</span>
+      <button onclick="${del}" style="background:none;border:none;color:rgba(255,67,67,.6);font-size:16px;cursor:pointer;padding:0 4px;line-height:1" title="Eliminar">✕</button>
     </div>`;
   }).join('');
+}
+
+// ── Días libres y horarios especiales de barberos puntuales ──
+let _bdBarbers = [];       // barberos del local [{ id, name }]
+let _barberClosed = {};    // { fecha: [ids] }
+let _barberSpecial = {};   // { fecha: { id: [{ start, end }] } }
+const _bdScope = { cd: { all: true, ids: [] }, sp: { all: true, ids: [] } };
+const bdName = (id) => (_bdBarbers.find(b => String(b.id) === String(id)) || {}).name || 'Barbero';
+
+async function loadBarberDays(settings) {
+  _barberClosed = settings.barber_closed_days || {};
+  _barberSpecial = settings.barber_special_hours || {};
+  try { _bdBarbers = (await api('GET', '/barbers') || []).map(b => ({ id: b.id, name: b.name })); } catch (_) { _bdBarbers = []; }
+  renderBdScope('cd'); renderBdScope('sp');
+  renderClosedDays(_closedDays); renderSpecialHours(_specialHours);
+}
+function renderBdScope(key) {
+  const el = document.getElementById(key + '-scope');
+  if (!el) return;
+  if (!_bdBarbers.length) { el.innerHTML = ''; return; }
+  const st = _bdScope[key];
+  el.innerHTML = `<div class="bd-scope-modes">
+      <button type="button" class="${st.all ? 'on' : ''}" onclick="bdSetAll('${key}', true)">Toda la barbería</button>
+      <button type="button" class="${st.all ? '' : 'on'}" onclick="bdSetAll('${key}', false)">Barberos específicos</button>
+    </div>` + (st.all ? '' : `<div class="bd-chips">${_bdBarbers.map(b =>
+      `<button type="button" class="bd-chip ${st.ids.includes(String(b.id)) ? 'on' : ''}" onclick="bdToggle('${key}', '${b.id}')">${escHtml(b.name || 'Barbero')}</button>`).join('')}</div>`);
+}
+function bdSetAll(key, all) { _bdScope[key].all = all; renderBdScope(key); if (key === 'sp' && _spEditingDate) spPickDate(_spEditingDate); }
+function bdToggle(key, id) {
+  const st = _bdScope[key];
+  st.ids = st.ids.includes(id) ? st.ids.filter(x => x !== id) : [...st.ids, id];
+  renderBdScope(key);
+}
+async function bdPersist(okMsg) {
+  const r = await api('PUT', '/settings/barber-days', { barber_closed_days: _barberClosed, barber_special_hours: _barberSpecial });
+  _barberClosed = r.barber_closed_days || {}; _barberSpecial = r.barber_special_hours || {};
+  renderClosedDays(_closedDays); renderSpecialHours(_specialHours);
+  showToast('✅', okMsg, '');
+}
+// Turnos que esos barberos ya tienen esa fecha (no se cancelan solos: avisamos para que el local los reacomode)
+async function bdWarnBooked(date, ids) {
+  try {
+    const appts = await api('GET', `/appointments?date=${date}`);
+    const n = (appts || []).filter(a => ids.includes(String(a.barber_id)) && !['cancelled', 'noshow'].includes(a.status)).length;
+    if (n) showToast('⚠️', `Ya hay ${n} turno${n > 1 ? 's' : ''} ese día`, 'No se cancelan solos: reacomodalos desde la agenda');
+  } catch (_) {}
+}
+async function removeBarberClosed(date) {
+  delete _barberClosed[date];
+  try { await bdPersist('Día libre eliminado'); } catch (e) { showToast('❌', 'Error al guardar', e.message); }
 }
 
 function addClosedDay() {
   const input = document.getElementById('closed-day-input');
   const date = input.value;
   if (!date) return;
-  if (_closedDays.includes(date)) { showToast('⚠️','Ya existe','Esa fecha ya está en la lista'); return; }
+  if ((_bdScope.cd.all || !_bdBarbers.length) && _closedDays.includes(date)) { showToast('⚠️','Ya existe','Esa fecha ya está en la lista'); return; }
   const today = shopToday();
   if (date < today) { showToast('⚠️','Fecha pasada','Elegí una fecha futura'); return; }
+  if (_bdBarbers.length && !_bdScope.cd.all) {
+    const ids = _bdScope.cd.ids;
+    if (!ids.length) { showToast('⚠️', 'Elegí los barberos', 'Marcá quién no trabaja ese día'); return; }
+    _barberClosed[date] = [...new Set([...(_barberClosed[date] || []).map(String), ...ids])].map(Number);
+    input.value = '';
+    bdPersist('Día libre guardado').then(() => bdWarnBooked(date, ids)).catch(e => showToast('❌', 'Error al guardar', e.message));
+    return;
+  }
   _closedDays.push(date);
   renderClosedDays(_closedDays);
   input.value = '';
@@ -9912,16 +9989,23 @@ function renderSpecialHours(obj) {
   const list = document.getElementById('special-hours-list');
   if (!list) return;
   const today = shopToday();
-  const dates = Object.keys(_specialHours).filter(d => d >= today).sort();
-  if (!dates.length) {
+  const rows = Object.keys(_specialHours).filter(d => d >= today).map(d => ({ d, id: null, ranges: _specialHours[d] }));
+  for (const [d, byBarber] of Object.entries(_barberSpecial)) if (d >= today) for (const [id, ranges] of Object.entries(byBarber || {})) rows.push({ d, id, ranges });
+  rows.sort((a, b) => a.d.localeCompare(b.d) || String(a.id || '').localeCompare(String(b.id || '')));
+  if (!rows.length) {
     list.innerHTML = '<div style="font-size:13px;color:rgba(255,255,255,.3);padding:8px 0">Sin horarios especiales programados</div>';
     return;
   }
-  list.innerHTML = dates.map(d => `<div class="sp-item">
-      <div class="d">${spLabel(d)}<span>${escHtml(spRangesText(_specialHours[d]))}</span></div>
-      <button onclick="spEdit('${d}')" style="color:var(--yellow)" title="Editar">Editar</button>
-      <button onclick="spDelete('${d}')" style="color:rgba(255,67,67,.7);font-size:16px" title="Eliminar">✕</button>
-    </div>`).join('');
+  list.innerHTML = rows.map(({ d, id, ranges }) => {
+    const who = id ? `<span class="bd-who">${escHtml(bdName(id))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda la barbería</span>' : '');
+    const edit = id ? `spEditBarber('${d}','${id}')` : `spEdit('${d}')`;
+    const del = id ? `spDeleteBarber('${d}','${id}')` : `spDelete('${d}')`;
+    return `<div class="sp-item">
+      <div class="d">${spLabel(d)}${who}<span>${escHtml(spRangesText(ranges))}</span></div>
+      <button onclick="${edit}" style="color:var(--yellow)" title="Editar">Editar</button>
+      <button onclick="${del}" style="color:rgba(255,67,67,.7);font-size:16px" title="Eliminar">✕</button>
+    </div>`;
+  }).join('');
 }
 
 function spRowHtml(r) {
@@ -9946,10 +10030,13 @@ function spPickDate(dateArg) {
   let weekly = null;
   try { weekly = getScheduleFromUI()[SP_DAY_KEYS[new Date(date + 'T12:00:00').getDay()]]; } catch (_) {}
   const weeklyOpen = !!(weekly && weekly.active);
-  const ranges = _specialHours[date] || (weeklyOpen ? weekly.ranges : [{ start: '09:00', end: '18:00' }]);
+  const forBarbers = _bdBarbers.length && !_bdScope.sp.all;
+  const own = forBarbers ? ((_barberSpecial[date] || {})[_bdScope.sp.ids[0]]) : _specialHours[date];
+  const ranges = own || (weeklyOpen ? weekly.ranges : [{ start: '09:00', end: '18:00' }]);
   document.getElementById('sp-editor-title').textContent = spLabel(date);
   let sub = weeklyOpen ? `Horario normal de ese día: ${spRangesText(weekly.ranges)}` : 'Ese día normalmente está cerrado: con este horario lo abrís solo esta vez.';
-  if (_specialHours[date]) sub = 'Ya tiene un horario especial. Cambialo y guardá.';
+  if (own) sub = 'Ya tiene un horario especial. Cambialo y guardá.';
+  if (forBarbers) sub += ' Se aplica solo a los barberos marcados arriba; el resto atiende con su horario de siempre.';
   if ((_closedDays || []).includes(date)) sub += ' ⚠️ Esa fecha también está marcada como no laborable: mientras siga en esa lista, no se toman turnos.';
   document.getElementById('sp-editor-sub').textContent = sub;
   document.getElementById('sp-ranges').innerHTML = ranges.map(spRowHtml).join('');
@@ -9987,12 +10074,29 @@ async function spSave() {
   if (ranges.some(r => !r.start || !r.end || toM(r.end) <= toM(r.start))) return showToast('⚠️', 'Revisá las franjas', 'La hora de cierre tiene que ser después de la de apertura');
   const sorted = [...ranges].sort((a, b) => toM(a.start) - toM(b.start));
   if (sorted.some((r, i) => i > 0 && toM(r.start) < toM(sorted[i - 1].end))) return showToast('⚠️', 'Revisá las franjas', 'Las franjas se superponen');
+  if (_bdBarbers.length && !_bdScope.sp.all) {
+    const ids = _bdScope.sp.ids;
+    if (!ids.length) return showToast('⚠️', 'Elegí los barberos', 'Marcá a quién le cambia el horario');
+    _barberSpecial[date] = { ...(_barberSpecial[date] || {}) };
+    for (const id of ids) _barberSpecial[date][id] = sorted;
+    try { await bdPersist('Horario especial guardado'); spCancel(); } catch (e) { showToast('❌', 'Error al guardar', e.message); }
+    return;
+  }
   const btn = document.getElementById('sp-save'); if (btn) btn.disabled = true;
   try {
     await spPersist({ ..._specialHours, [date]: sorted }, 'Horario especial guardado');
     spCancel();
   } catch (e) { showToast('❌', 'Error al guardar', e.message); }
   finally { if (btn) btn.disabled = false; }
+}
+function spEditBarber(date, id) {
+  _bdScope.sp = { all: false, ids: [String(id)] }; renderBdScope('sp');
+  spEdit(date);
+}
+async function spDeleteBarber(date, id) {
+  const next = { ...(_barberSpecial[date] || {}) }; delete next[id];
+  if (Object.keys(next).length) _barberSpecial[date] = next; else delete _barberSpecial[date];
+  try { await bdPersist('Horario especial eliminado'); } catch (e) { showToast('❌', 'Error al guardar', e.message); }
 }
 async function spDelete(date) {
   const next = { ..._specialHours }; delete next[date];
@@ -10257,6 +10361,7 @@ async function loadSettings() {
     const closedDays = settings.closed_days ? JSON.parse(settings.closed_days) : [];
     renderClosedDays(closedDays);
     renderSpecialHours(settings.special_hours || {});
+    loadBarberDays(settings);
     renderWaOfficial();
 
     // Templates de mensajes

@@ -102,11 +102,56 @@ function isBarberAvailable(barberSchedule, date, timeStart, timeEnd) {
   return toMin(timeStart) >= toMin(dayCfg.from) && toMin(timeStart) < toMin(dayCfg.to);
 }
 
+const parseJ = (v) => { if (typeof v === 'string') { try { return JSON.parse(v); } catch { return null; } } return v || null; };
+// Lo que atiende un barbero en una fecha, teniendo en cuenta los días libres y horarios especiales
+// que el dueño le cargó a ese barbero: false = no atiende; [{from,to}] = franjas en minutos; null = sin límite
+function barberDayRanges(barber, date, shopRow) {
+  const off = parseJ(shopRow && shopRow.barber_closed_days) || {};
+  if (Array.isArray(off[date]) && off[date].map(Number).includes(Number(barber.id))) return false;
+  const sp = ((parseJ(shopRow && shopRow.barber_special_hours) || {})[date] || {})[String(barber.id)];
+  if (Array.isArray(sp) && sp.length) return sp.map(r => ({ from: toMin(r.start), to: toMin(r.end) }));
+  const sched = barber.barber_schedule;
+  if (!sched) return null;
+  const cfg = sched[['sun','mon','tue','wed','thu','fri','sat'][new Date(date + 'T12:00:00').getDay()]];
+  if (!cfg || !cfg.active) return false;
+  if (!cfg.from || !cfg.to) return null;
+  return [{ from: toMin(cfg.from), to: toMin(cfg.to) }];
+}
+// ¿El barbero puede atender de startMin a endMin? (el turno tiene que entrar entero en una franja)
+function barberFreeAt(ranges, startMin, endMin) {
+  if (ranges === false) return false;
+  if (ranges === null) return true;
+  return ranges.some(r => startMin >= r.from && endMin <= r.to);
+}
+// Franjas de horarios especiales de barberos para una fecha (abren horarios aunque el local esté cerrado ese día)
+function barberSpecialRanges(shopRow, date) {
+  const byBarber = (parseJ(shopRow && shopRow.barber_special_hours) || {})[date] || {};
+  const out = [];
+  for (const ranges of Object.values(byBarber)) for (const r of (ranges || [])) out.push({ from: toMin(r.start), to: toMin(r.end) });
+  return out;
+}
+const hasBarberSpecial = (shopRow, barberId, date) => !!(((parseJ(shopRow && shopRow.barber_special_hours) || {})[date] || {})[String(barberId)]);
+// ¿El local cierra ese día por su horario semanal? (sin horario especial propio)
+function shopClosedByWeek(shopRow, date) {
+  if (!shopRow || !shopRow.schedule || specialDayRanges(shopRow.special_hours, date)) return false;
+  const sc = parseJ(shopRow.schedule) || {};
+  return !(sc[['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][new Date(date + 'T12:00:00').getDay()]] || {}).active;
+}
+// Para la página: los cambios de cada barbero de hoy en adelante → { fecha: false | [{start,end}] }
+function barberDateOverrides(barberId, shopRow, today) {
+  const out = {};
+  const off = parseJ(shopRow && shopRow.barber_closed_days) || {};
+  const sp = parseJ(shopRow && shopRow.barber_special_hours) || {};
+  for (const [d, byBarber] of Object.entries(sp)) if (d >= today && byBarber && byBarber[String(barberId)]) out[d] = byBarber[String(barberId)];
+  for (const [d, ids] of Object.entries(off)) if (d >= today && Array.isArray(ids) && ids.map(Number).includes(Number(barberId))) out[d] = false;
+  return out;
+}
+
 // GET /api/booking/:slug — info pública de la barbería para el formulario
 router.get('/:slug', publicGetLimiter, async (req, res) => {
   try {
     const shop = await pool.query(
-      `SELECT id, name, city, address, phone, wpp_connected, schedule, home_service, allow_barber_choice, filo_plan, closed_days, special_hours, is_enterprise_owner, enterprise_shared_wpp, sena_enabled, sena_pct, sena_alias, sena_cbu, is_branch, parent_enterprise_id, profile_photo_url, banner_photo_url, social_links, timezone
+      `SELECT id, name, city, address, phone, wpp_connected, schedule, home_service, allow_barber_choice, filo_plan, closed_days, special_hours, barber_closed_days, barber_special_hours, is_enterprise_owner, enterprise_shared_wpp, sena_enabled, sena_pct, sena_alias, sena_cbu, is_branch, parent_enterprise_id, profile_photo_url, banner_photo_url, social_links, timezone
        FROM shops WHERE booking_slug = $1
         AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`,
       [req.params.slug]
@@ -154,8 +199,12 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
         'SELECT id, name, barber_color, barber_schedule, profile_photo_url FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE ORDER BY name',
         [barberShopId]
       );
-      barbers = barbersQ.rows;
+      const todayB = shopDate(await getShopTz(shopData.id));
+      barbers = barbersQ.rows.map(b => ({ ...b, date_overrides: barberDateOverrides(b.id, shopData, todayB) }));
     }
+    // Fechas en que algún barbero tiene horario especial (la página las habilita aunque el local cierre ese día)
+    shopData.barber_special_dates = Object.keys(parseJ(shopData.barber_special_hours) || {});
+    delete shopData.barber_closed_days; delete shopData.barber_special_hours;
 
     // Si es sucursal sin seña propia, heredar sena_* del enterprise owner
     if (shopData.is_branch && shopData.parent_enterprise_id && !shopData.sena_enabled) {
@@ -287,7 +336,7 @@ async function availableHandler(req, res) {
 
     // Generar slots según horario configurado
     const shopFull = await pool.query(
-      'SELECT schedule, closed_days, special_hours, allow_barber_choice, is_branch, parent_enterprise_id, slot_interval_minutes FROM shops WHERE id=$1',
+      'SELECT schedule, closed_days, special_hours, barber_closed_days, barber_special_hours, allow_barber_choice, is_branch, parent_enterprise_id, slot_interval_minutes FROM shops WHERE id=$1',
       [shopId]
     );
     const slotInterval = parseInt(shopFull.rows[0]?.slot_interval_minutes) || 30;
@@ -312,13 +361,17 @@ async function availableHandler(req, res) {
 
     // Horario especial para esta fecha: reemplaza al semanal (aunque ese día de la semana esté cerrado)
     const specialRanges = specialDayRanges(shopFull.rows[0]?.special_hours, date);
+    const barberExtra = barberSpecialRanges(shopFull.rows[0], date);
+    let onlySpecialBarbers = false;
     if (specialRanges) {
       workRanges = specialRanges;
     } else if (schedule) {
       const daySchedule = schedule[dayKey];
       if (!daySchedule || !daySchedule.active) {
-        return res.json({ slots: [], duration, closed: true });
-      }
+        if (!barberExtra.length) return res.json({ slots: [], duration, closed: true });
+        workRanges = [];
+        onlySpecialBarbers = true; // el local cierra: solo atienden los barberos con horario especial
+      } else {
       // Normalizar: formato viejo {start, end} → nuevo {ranges:[...]}
       const ranges = daySchedule.ranges && Array.isArray(daySchedule.ranges)
         ? daySchedule.ranges
@@ -328,7 +381,12 @@ async function availableHandler(req, res) {
         const [eh, em] = (r.end   || '20:00').split(':').map(Number);
         return { from: sh * 60 + sm, to: eh * 60 + em };
       });
+      }
     }
+    // Un barbero con horario especial ese día puede atender fuera del horario del local
+    // (los demás siguen limitados al horario del local)
+    const shopOwnRanges = workRanges;
+    workRanges = workRanges.concat(barberExtra);
 
     // Cargar barberos (para cálculo de disponibilidad por barbero)
     const shopRow = shopFull.rows[0];
@@ -359,13 +417,11 @@ async function availableHandler(req, res) {
           return res.status(400).json({ error: 'Barbero inválido' });
         }
         for (const b of barbersQ.rows) {
-          const sched = b.barber_schedule;
-          // Si tiene schedule, verificar que trabaja este día
-          if (sched) {
-            const cfg = sched[bsDayKey];
-            if (!cfg || !cfg.active) continue; // no trabaja este día
-          }
-          barberMap[b.id] = { schedule: b.barber_schedule, ranges: [] };
+          // Su horario de ese día (semanal, o el día libre / horario especial que le cargó el dueño)
+          const dayRanges = barberDayRanges(b, date, shopRow) ?? shopOwnRanges;
+          if (dayRanges === false) continue; // no trabaja este día
+          if (onlySpecialBarbers && !hasBarberSpecial(shopRow, b.id, date)) continue;
+          barberMap[b.id] = { dayRanges, ranges: [] };
         }
 
         if (Object.keys(barberMap).length > 0) {
@@ -431,12 +487,13 @@ async function availableHandler(req, res) {
     const nowMinsLocal = toMin(shopTime(tz));
 
     // Construir lista de slots válidos a partir de todas las franjas horarias
-    const validTimes = [];
+    const validSet = new Set();
     for (const range of workRanges) {
       for (let t = range.from; t + duration <= range.to; t += slotInterval) {
-        validTimes.push(t);
+        validSet.add(t);
       }
     }
+    const validTimes = [...validSet].sort((a, b) => a - b);
 
     for (const t of validTimes) {
       if (date === todayLocal && t <= nowMinsLocal) continue;
@@ -450,14 +507,8 @@ async function availableHandler(req, res) {
         const slotMM = String(t % 60).padStart(2, '0');
         const slotTime = `${slotHH}:${slotMM}`;
         const isFree = (b) => {
-          // Verificar que el barbero trabaja en este slot específico
-          if (b.schedule) {
-            const cfg = b.schedule[bsDayKey];
-            if (!cfg || !cfg.active) return false;
-            if (cfg.from && cfg.to && (slotTime < cfg.from || slotTime >= cfg.to)) return false;
-            // El servicio tiene que terminar antes de que el barbero se vaya
-            if (cfg.to && t + duration > toMin(cfg.to)) return false;
-          }
+          // El barbero trabaja en ese horario y el servicio termina antes de que se vaya
+          if (!barberFreeAt(b.dayRanges, t, t + duration)) return false;
           return !b.ranges.some(o => t < o.to && t + duration > o.from);
         };
         const freeCount = Object.values(barberMap).filter(isFree).length;
@@ -657,7 +708,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
     }
 
     // Verificar que el día esté habilitado en el horario (un horario especial de esa fecha lo habilita)
-    if (shopData.schedule && !specialDayRanges(shopData.special_hours, date)) {
+    if (shopData.schedule && !specialDayRanges(shopData.special_hours, date) && !barberSpecialRanges(shopData, date).length) {
       const schedule = (() => { try { return JSON.parse(shopData.schedule); } catch { return {}; } })();
       const dayNames = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
       const dayKey = dayNames[new Date(date + 'T12:00:00').getDay()];
@@ -737,7 +788,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
     // El turno tiene que caer dentro del horario del local y no puede ser una hora que ya pasó
     {
       const startMin = toMin(time_start);
-      const ranges = shopDayRanges(shopData.schedule, date, shopData.special_hours) || [];
+      const ranges = (shopDayRanges(shopData.schedule, date, shopData.special_hours) || []).concat(barberSpecialRanges(shopData, date));
       if (!ranges.some(r => startMin >= r.from && startMin + duration <= r.to)) {
         return res.status(400).json({ error: 'Ese horario está fuera del horario de atención. Elegí otro.' });
       }
@@ -866,7 +917,8 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
             return res.status(400).json({ error: 'Barbero no encontrado' });
           }
           const chosenBarber = barberData.rows[0];
-          if (!isBarberAvailable(chosenBarber.barber_schedule, date, time_start, time_end)) {
+          if (!barberFreeAt(barberDayRanges(chosenBarber, date, shopData) ?? (shopDayRanges(shopData.schedule, date, shopData.special_hours) || []), toMin(time_start), toMin(time_end))
+              || (shopClosedByWeek(shopData, date) && !hasBarberSpecial(shopData, chosenBarber.id, date))) {
             await pgClient.query('ROLLBACK');
             pgClient.release();
             return res.status(400).json({ error: 'El barbero seleccionado no trabaja en esa fecha/horario' });
@@ -879,8 +931,10 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
             'SELECT id, barber_commission_pct, barber_schedule FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE',
             [barberShopId]
           );
+          const closedWeek = shopClosedByWeek(shopData, date);
           const availableBarbers = barbers.rows.filter(b =>
-            isBarberAvailable(b.barber_schedule, date, time_start, time_end)
+            barberFreeAt(barberDayRanges(b, date, shopData) ?? (shopDayRanges(shopData.schedule, date, shopData.special_hours) || []), toMin(time_start), toMin(time_end))
+            && (!closedWeek || hasBarberSpecial(shopData, b.id, date))
           );
           if (availableBarbers.length) {
             // Filtrar los que YA tienen un turno pisándose en ese horario (anti double-booking)
