@@ -1,4 +1,4 @@
-// Prepara una foto antes de subirla a Cloudinary (CRM y panel del barbero).
+// Prepara una foto antes de subirla a Cloudinary (CRM y panel del profesional).
 // - La achica a un máximo de 2000 px de lado: las fotos de celular (12 MP, 3-15 MB) quedan en
 //   unos cientos de KB y suben rápido, sin que se note en el logo, la portada o el portfolio.
 // - Si no se puede achicar (formato que el navegador no abre, ej. HEIC en Chrome) sube el original

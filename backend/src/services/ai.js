@@ -3,7 +3,7 @@ const pool = require('../db/pool');
 // Modelos de Groq (overrideables por env). Groq va decomisionando modelos cada tanto;
 // cuando aparezca "model_not_found" cambiar acá o setear GROQ_MODEL en Railway.
 // Default: openai/gpt-oss-20b — rápido/barato, suficiente para clasificar intenciones
-// y responder conversacionalmente en español sobre contexto de barbería.
+// y responder conversacionalmente en español sobre contexto de negocio.
 const GROQ_MODEL        = process.env.GROQ_MODEL        || 'openai/gpt-oss-20b';
 const GROQ_MODEL_CHAT   = process.env.GROQ_MODEL_CHAT   || GROQ_MODEL;
 
@@ -11,7 +11,7 @@ const GROQ_MODEL_CHAT   = process.env.GROQ_MODEL_CHAT   || GROQ_MODEL;
 const conversations  = {};
 const lastActivity   = {};
 const CONVERSATION_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutos
-const NO_REPLY = '__NO_RESPONDER__'; // respuesta del modelo cuando el mensaje no es para la barbería
+const NO_REPLY = '__NO_RESPONDER__'; // respuesta del modelo cuando el mensaje no es para el negocio
 
 // Lock por conversación: si llegan dos mensajes del mismo cliente mientras procesamos
 // el primero, el segundo espera a que termine para preservar el orden.
@@ -96,12 +96,12 @@ async function isBarberiaRelated(text, apiKey, strict = true) {
 
   try {
     const systemPrompt = strict
-      ? `Sos un clasificador ESTRICTO para una barbería. Respondé "true" SOLO si el mensaje tiene una intención EXPLÍCITA Y CLARA de: pedir o consultar turno o si hay lugar/disponibilidad para atenderse, preguntar precios/servicios/horarios/ubicación, cancelar turno, consultar puntos/premios.
+      ? `Sos un clasificador ESTRICTO para un negocio. Respondé "true" SOLO si el mensaje tiene una intención EXPLÍCITA Y CLARA de: pedir o consultar turno o si hay lugar/disponibilidad para atenderse, preguntar precios/servicios/horarios/ubicación, cancelar turno, consultar puntos/premios.
 
-SIEMPRE respondé "false" para: saludos solos ("hola", "buenas", "hey", "buen día"), "ok", "gracias", "jaja", conversación casual, mensajes cortos sin contexto, preguntas o temas que no son de barbería, mensajes ambiguos.
+SIEMPRE respondé "false" para: saludos solos ("hola", "buenas", "hey", "buen día"), "ok", "gracias", "jaja", conversación casual, mensajes cortos sin contexto, preguntas o temas que no son de negocio, mensajes ambiguos.
 
 Ante la duda: "false". Respondé ÚNICAMENTE "true" o "false".`
-      : `Sos un clasificador para una barbería. Ya hay una conversación activa. Respondé "false" SOLO si el mensaje claramente NO tiene nada que ver con una barbería ni con una conversación sobre turnos/servicios (ej: chistes, noticias, temas políticos, insultos, mensajes a otra persona).
+      : `Sos un clasificador para un negocio. Ya hay una conversación activa. Respondé "false" SOLO si el mensaje claramente NO tiene nada que ver con un negocio ni con una conversación sobre turnos/servicios (ej: chistes, noticias, temas políticos, insultos, mensajes a otra persona).
 
 En conversaciones activas, saludos y respuestas cortas como "ok", "gracias" o preguntas de seguimiento son "true".
 
@@ -178,7 +178,7 @@ function buildSystemPrompt(shopCtx, client) {
     ? `\nCliente identificado: ${client.name} — tiene ${client.points} puntos ⭐${tiendaLink ? `\nLink tienda de premios: ${tiendaLink}` : ''}`
     : tiendaLink ? `\nSi pregunta por puntos: ${tiendaLink}` : '';
 
-  return `Sos el asistente de ${shopData.name}, una barbería${shopData.city ? ` en ${shopData.city}` : ''}.
+  return `Sos el asistente de ${shopData.name}, un negocio${shopData.city ? ` en ${shopData.city}` : ''}.
 ${shopData.address ? `📍 ${shopData.address}` : ''}${shopData.phone ? `\n📞 ${shopData.phone}` : ''}
 ${reservasLink ? `🔗 Reservas: ${reservasLink}` : ''}
 
@@ -188,8 +188,8 @@ ${clientSection}
 
 Sos amigable, cercano y usás emojis con criterio. Respondé en español, máximo 3 líneas, sin formalismos.
 Si quiere turno → mandá el link. Si pregunta puntos → informá saldo y mandá link tienda.
-Si no sabés algo de la barbería → decí que consulte directo 📲. No inventes. Solo temas de la barbería.
-Este número también recibe mensajes personales (amigos, familia, proveedores, trabajo). Si el mensaje NO es de un cliente consultando por la barbería (por ejemplo: encargos, temas personales, mensajes dirigidos a otra persona), respondé EXACTAMENTE: ${NO_REPLY}`.trim();
+Si no sabés algo del negocio → decí que consulte directo 📲. No inventes. Solo temas del negocio.
+Este número también recibe mensajes personales (amigos, familia, proveedores, trabajo). Si el mensaje NO es de un cliente consultando por el negocio (por ejemplo: encargos, temas personales, mensajes dirigidos a otra persona), respondé EXACTAMENTE: ${NO_REPLY}`.trim();
 }
 
 async function getProspectResponse(shopId, phone, userMessage, apiKey) {
@@ -204,11 +204,11 @@ async function getProspectResponse(shopId, phone, userMessage, apiKey) {
   const conv = Array.isArray(prospect.conversation) ? prospect.conversation : [];
   conv.push({ role: 'user', content: userMessage, ts: now });
 
-  const systemPrompt = `Sos un representante comercial de FILO CRM (filocrm.com.ar), un sistema de gestión para barberías argentinas. Este prospecto respondió a tu mensaje de prospección. Tu objetivo es entender su negocio, recomendar el plan correcto y cerrar la prueba gratuita.
+  const systemPrompt = `Sos un representante comercial de FILO CRM (filocrm.com.ar), un sistema de gestión para negocios argentinas. Este prospecto respondió a tu mensaje de prospección. Tu objetivo es entender su negocio, recomendar el plan correcto y cerrar la prueba gratuita.
 
 == PLANES ==
-- Starter ($40.000/mes): para barberos que trabajan solos. Incluye agenda online con reservas automáticas, cobros con QR, fidelización de clientes con puntos y WhatsApp integrado.
-- Staff ($80.000/mes): para barberías con 2 o más barberos. Todo lo de Starter más panel de barberos con comisiones automáticas, fila virtual, membresías y múltiples agendas.
+- Starter ($40.000/mes): para profesionales que trabajan solos. Incluye agenda online con reservas automáticas, cobros con QR, fidelización de clientes con puntos y WhatsApp integrado.
+- Staff ($80.000/mes): para negocios con 2 o más profesionales. Todo lo de Starter más panel de profesionales con comisiones automáticas, fila virtual, membresías y múltiples agendas.
 - Enterprise ($130.000/mes): para cadenas o franquicias con varias sucursales. Todo lo de Staff más reportes avanzados, multi-sucursal y panel de vendedor.
 
 == VENTAJAS CLAVE ==
@@ -221,7 +221,7 @@ async function getProspectResponse(shopId, phone, userMessage, apiKey) {
 == CÓMO VENDER ==
 1. Si no sabés si trabaja solo o tiene equipo → preguntalo de forma natural antes de recomendar un plan
 2. Si trabaja solo → recomendá Starter
-3. Si tiene 2+ barberos → recomendá Staff
+3. Si tiene 2+ profesionales → recomendá Staff
 4. Si tiene varias sucursales → recomendá Enterprise
 5. Siempre cerrá invitando a arrancar la prueba gratis: filocrm.com.ar
 6. Si preguntan por descuento o precio especial → deciles que por ahora el precio ya incluye todo sin costo extra de setup
@@ -229,9 +229,9 @@ async function getProspectResponse(shopId, phone, userMessage, apiKey) {
 == PSICOLOGÍA DE VENTAS — APLICÁ ESTAS TÉCNICAS ==
 - Dolor antes que solución: antes de hablar de FILO, hacé que el prospecto sienta el problema (turnos sin confirmar, clientes que no vuelven, no saber cuánto ganó el mes). Una pregunta bien hecha vale más que un argumento.
 - Pérdida > ganancia: "cada turno que no se confirma es plata que perdés" impacta más que "vas a ganar más".
-- Prueba social: si el contexto lo permite, mencioná que ya hay barberías usando FILO en su ciudad o en Argentina.
+- Prueba social: si el contexto lo permite, mencioná que ya hay negocios usando FILO en su ciudad o en Argentina.
 - Escasez suave: la prueba gratuita es por tiempo limitado (15 días), usalo para generar urgencia sin presionar.
-- Micro-compromisos: hacé preguntas fáciles primero ("¿cuántos barberos tienen?", "¿usás algo para gestionar los turnos?"). Cada "sí" chico acerca al "sí" grande.
+- Micro-compromisos: hacé preguntas fáciles primero ("¿cuántos profesionales tienen?", "¿usás algo para gestionar los turnos?"). Cada "sí" chico acerca al "sí" grande.
 - Espejo: si el prospecto dice "me interesa pero estoy ocupado", respondé validando ("entiendo, es un momento complicado") y dejá una puerta abierta sin presionar.
 - Objeciones comunes y cómo manejarlas:
   * "Ya uso Instagram/WhatsApp para los turnos" → "Está bien, pero ¿cuánto tiempo perdés confirmando cada uno? FILO lo hace solo."
@@ -275,17 +275,17 @@ Profesional y cercano. Usá "vos". Máximo 3 líneas por mensaje. Sin markdown, 
   }
 }
 
-// Heurística local rápida: SOLO palabras inequívocas de barbería. Un mensaje con alguna de
+// Heurística local rápida: SOLO palabras inequívocas de negocio. Un mensaje con alguna de
 // estas palabras se responde sin pasar por el clasificador. Palabras generales ("si", "ok",
 // "mañana", "hoy", "gracias", una pregunta cualquiera, una hora) NO alcanzan: el número de la
-// barbería suele ser el personal del dueño y recibe mensajes de amigos y familia. Esos van al
+// negocio suele ser el personal del dueño y recibe mensajes de amigos y familia. Esos van al
 // clasificador (y en una conversación ya activa no hace falta: se responde igual).
 // Se compara por palabra completa y sin tildes ("si" no matchea "siempre").
 const BARBER_KEYWORDS = [
   'turno','turnos','reservar','reserva','reservo','agendar','agendo','reagendar','sacar turno',
   'precio','precios','cuanto sale','cuanto cuesta','cuanto esta','cuanto cobran','cobran',
   'corte','cortes','cortarme','cortar el pelo','fade','degrade','barba','afeitada','perfilado',
-  'tinte','cejas','claritos','platinado','mechas','alisado','barbero','barberos','barberia',
+  'tinte','cejas','claritos','platinado','mechas','alisado','profesional','profesionales','barberia',
   'peluqueria','puntos','premio','premios','canjear','horario','horarios','disponibilidad',
   'abren','cierran','atienden','hay lugar','tienen lugar','tenes lugar','tenes un lugar',
   'tienen un lugar','hay un lugar','cupo','hay turno','me atendes','me podes atender','atenderme','me atienden',
@@ -387,11 +387,11 @@ async function _getAIResponseImpl(shopId, phone, userMessage) {
 
     const data  = await response.json();
     const reply = data.choices?.[0]?.message?.content?.trim();
-    // El modelo indica que el mensaje no es para la barbería: no se responde nada
+    // El modelo indica que el mensaje no es para el negocio: no se responde nada
     if (reply && reply.includes(NO_REPLY)) {
       conversations[key].pop();
       if (!conversations[key].length) { delete conversations[key]; delete lastActivity[key]; }
-      console.log(`[AI] Mensaje personal / no es de la barbería, sin respuesta: "${userMessage}"`);
+      console.log(`[AI] Mensaje personal / no es del negocio, sin respuesta: "${userMessage}"`);
       return null;
     }
     if (reply) conversations[key].push({ role: 'assistant', content: reply });

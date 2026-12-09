@@ -172,7 +172,7 @@ router.put('/special-hours', auth, ownerOnly, async (req, res) => {
 });
 
 // PUT /api/settings/barber-days — { barber_closed_days: { fecha: [ids] }, barber_special_hours: { fecha: { id: [{start,end}] } } }
-// Días libres y horarios especiales de barberos puntuales. Solo barberos de este local; se descartan fechas pasadas.
+// Días libres y horarios especiales de profesionales puntuales. Solo profesionales de este local; se descartan fechas pasadas.
 router.put('/barber-days', auth, ownerOnly, async (req, res) => {
   const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
   const toM = (v) => { const [h, m] = String(v).split(':').map(Number); return h * 60 + m; };
@@ -340,7 +340,7 @@ router.put('/', auth, async (req, res) => {
 
 router.get('/services', auth, async (req, res) => {
   try {
-    // Barberos usan el shop padre directamente desde el token (sin query extra)
+    // Profesionales usan el shop padre directamente desde el token (sin query extra)
     const effectiveShopId = req.parentShopId || req.shopId;
 
     const result = await pool.query(
@@ -353,7 +353,7 @@ router.get('/services', auth, async (req, res) => {
   }
 });
 
-// PUT /api/settings/services/order — guarda el orden en que la barbería arrastró sus servicios
+// PUT /api/settings/services/order — guarda el orden en que el negocio arrastró sus servicios
 router.put('/services/order', auth, ownerOnly, async (req, res) => {
   const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.map(n => parseInt(n)).filter(n => n > 0) : [];
   if (!ids.length || ids.length > 500 || new Set(ids).size !== ids.length) {
@@ -487,7 +487,7 @@ router.post('/services', auth, ownerOnly, async (req, res) => {
   if (!name || !price) return res.status(400).json({ error: 'Nombre y precio son requeridos' });
   try {
     const result = await pool.query(
-      // Si la barbería ya ordenó sus servicios, el nuevo va al final; si no, queda por nombre
+      // Si el negocio ya ordenó sus servicios, el nuevo va al final; si no, queda por nombre
       `INSERT INTO services (shop_id, name, price, cost, duration_minutes, commission_pct, sort_order, category_id)
        VALUES ($1,$2,$3,$4,$5,$6,
          (SELECT MAX(sort_order) + 1 FROM services WHERE shop_id=$1 AND active=TRUE), $7)
@@ -819,14 +819,14 @@ const exportStatus = s => EXPORT_STATUS[s] || s || '';
 async function buildShopExport(shopId) {
   const shopQ = await pool.query(
     `SELECT name, COALESCE(NULLIF(timezone, ''), 'America/Argentina/Buenos_Aires') AS tz FROM shops WHERE id=$1`, [shopId]);
-  if (!shopQ.rows.length) throw new Error('Barbería no encontrada');
+  if (!shopQ.rows.length) throw new Error('Negocio no encontrada');
   const { name: shopName, tz } = shopQ.rows[0];
   // Las hojas secundarias, si fallan, salen vacías (se avisa en el log); clientes y turnos no
   const q = (sql, params = [], required = false) => pool.query(sql, [shopId, ...params]).then(r => r.rows).catch(e => {
     if (required) throw e;
     console.warn('[export]', e.message); return [];
   });
-  // Fechas y horas en el horario de la barbería, como texto que Excel convierte a fecha
+  // Fechas y horas en el horario del negocio, como texto que Excel convierte a fecha
   const ts = col => `to_char((${col}) AT TIME ZONE $2, 'YYYY-MM-DD HH24:MI:SS')`;
   const d = col => `to_char(${col}, 'YYYY-MM-DD')`;
 
@@ -883,7 +883,7 @@ async function buildShopExport(shopId) {
     { name: 'Turnos', columns: [
       { header: 'Fecha', width: 12, type: 'date' }, { header: 'Hora', width: 8 }, { header: 'Hasta', width: 8 },
       { header: 'Cliente', width: 26 }, { header: 'Teléfono', width: 17 }, { header: 'Servicio', width: 22 },
-      { header: 'Barbero', width: 18 }, { header: 'Precio', width: 12, type: 'money' }, { header: 'Estado', width: 14 },
+      { header: 'Profesional', width: 18 }, { header: 'Precio', width: 12, type: 'money' }, { header: 'Estado', width: 14 },
       { header: 'Método de pago', width: 16 }, { header: 'Propina', width: 11, type: 'money' },
       { header: 'Seña', width: 11, type: 'money' }, { header: 'Notas', width: 30 }, { header: 'Creado', width: 17, type: 'datetime' }],
       rows: appts.map(a => [a.date, a.t1, a.t2, a.client, a.phone, a.service_name, a.barber_name, a.price,

@@ -78,7 +78,7 @@ button{font-family:inherit;cursor:pointer}
   .cta{padding:9px 11px;font-size:12.5px;letter-spacing:.5px;box-shadow:none}
   .cta .l{display:none}
   .cta .s{display:inline}
-  /* Renglón 2 (se desliza): dueño/barbero · cuentas · reiniciar */
+  /* Renglón 2 (se desliza): dueño/profesional · cuentas · reiniciar */
   .body{flex-direction:column}
   .side{width:auto;border-right:none;border-bottom:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:rgba(255,255,255,.015)}
   .side::-webkit-scrollbar{display:none}
@@ -110,7 +110,7 @@ button{font-family:inherit;cursor:pointer}
     </div>
     <div class="seg" id="views" aria-label="Vista">
       <button data-view="owner">👑 Dueño</button>
-      <button data-view="barber">✂️ Barbero</button>
+      <button data-view="barber">✂️ Profesional</button>
     </div>
     <div class="seg devsel" id="devices" aria-label="Pantalla">
       <button data-dev="desk" title="Compu">💻</button>
@@ -126,7 +126,7 @@ button{font-family:inherit;cursor:pointer}
       <p class="sub">Tocá cualquier cuenta para verla por dentro, como la vería esa persona.</p>
       <div class="seg mviews" aria-label="Vista">
         <button data-view="owner" title="Dueño">👑 Dueño</button>
-        <button data-view="barber" title="Barbero">✂️ Barbero</button>
+        <button data-view="barber" title="Profesional">✂️ Profesional</button>
       </div>
       <div class="tree" id="tree"></div>
       <button class="reset-top" id="reset2" title="Volver a la demo de fábrica" aria-label="Reiniciar demo">↺</button>
@@ -140,23 +140,23 @@ button{font-family:inherit;cursor:pointer}
   </div>
 <script>
 (function () {
-  // Árbol de cuentas de cada plan: dueño/enterprise › barbería/sucursal › barbero
+  // Árbol de cuentas de cada plan: dueño/enterprise › negocio/sucursal › profesional
   var PLANS = {
     starter: { info: '<b>Starter</b>: el dueño atiende solo. Agenda online, recordatorios por WhatsApp, caja, clientes y productos.',
-      tree: [{ k: 'starter', name: 'Barbería La Esquina', role: 'Barbería · dueño', ic: '💈' }] },
-    staff: { info: '<b>Staff</b>: una barbería con equipo. Cada barbero tiene su panel, su agenda y sus comisiones.',
+      tree: [{ k: 'starter', name: 'Barbería La Esquina', role: 'Negocio · dueño', ic: '💈' }] },
+    staff: { info: '<b>Staff</b>: un negocio con equipo. Cada profesional tiene su panel, su agenda y sus comisiones.',
       tree: [{ k: 'staff', name: 'Barbería El Faro', role: 'Barbería · dueño', ic: '💈', kids: [
-        { k: 'joaco.staff', name: 'Joaco', role: 'Barbero', color: '#FFD100' },
-        { k: 'tania.staff', name: 'Tania', role: 'Barbero', color: '#60a5fa' },
-        { k: 'lautaro.staff', name: 'Lautaro', role: 'Barbero', color: '#f472b6' }] }] },
+        { k: 'joaco.staff', name: 'Joaco', role: 'Profesional', color: '#FFD100' },
+        { k: 'tania.staff', name: 'Tania', role: 'Profesional', color: '#60a5fa' },
+        { k: 'lautaro.staff', name: 'Lautaro', role: 'Profesional', color: '#f472b6' }] }] },
     enterprise: { info: '<b>Enterprise</b>: varias sucursales con un panel central. Cada sucursal tiene su caja y su equipo.',
       tree: [{ k: 'enterprise', name: 'Grupo Kings', role: 'Enterprise · dueño', ic: '🏢', kids: [
         { k: 'palermo', name: 'Kings Palermo', role: 'Sucursal', ic: '💈', kids: [
-          { k: 'bruno.palermo', name: 'Bruno', role: 'Barbero', color: '#FFD100' }, { k: 'sofi.palermo', name: 'Sofi', role: 'Barbero', color: '#a78bfa' }] },
+          { k: 'bruno.palermo', name: 'Bruno', role: 'Profesional', color: '#FFD100' }, { k: 'sofi.palermo', name: 'Sofi', role: 'Profesional', color: '#a78bfa' }] },
         { k: 'belgrano', name: 'Kings Belgrano', role: 'Sucursal', ic: '💈', kids: [
-          { k: 'nico.belgrano', name: 'Nico', role: 'Barbero', color: '#34d399' }, { k: 'ramiro.belgrano', name: 'Ramiro', role: 'Barbero', color: '#fb923c' }] }] }] }
+          { k: 'nico.belgrano', name: 'Nico', role: 'Profesional', color: '#34d399' }, { k: 'ramiro.belgrano', name: 'Ramiro', role: 'Profesional', color: '#fb923c' }] }] }] }
   };
-  var isBarber = function (n) { return n.role === 'Barbero'; };
+  var isBarber = function (n) { return n.role === 'Profesional'; };
   var nodes = {}, parentOf = {};
   Object.keys(PLANS).forEach(function (p) {
     (function walk(list, parent) { list.forEach(function (n) { n.plan = p; nodes[n.k] = n; if (parent) parentOf[n.k] = parent; if (n.kids) walk(n.kids, n); }); })(PLANS[p].tree, null);

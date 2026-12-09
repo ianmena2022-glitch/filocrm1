@@ -88,7 +88,7 @@ router.get('/stats', vendorAuth, async (req, res) => {
     const vendor = vResult.rows[0];
     const pct = vendor.commission_pct || 20;
 
-    // Cuentas referidas (excluye barberos y sucursales)
+    // Cuentas referidas (excluye profesionales y sucursales)
     const accountsResult = await pool.query(
       `SELECT id, name, email, filo_plan, subscription_status, first_payment_at, created_at
        FROM shops

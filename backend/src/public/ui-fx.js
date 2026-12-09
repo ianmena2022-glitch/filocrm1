@@ -280,7 +280,7 @@
       };
       window.showSuccessPop.__fx = true;
     }
-    // Panel del barbero: el cobro termina con el aviso "✅ Turno completado"
+    // Panel del profesional: el cobro termina con el aviso "✅ Turno completado"
     if (PAGE === 'barber' && typeof window.showToast === 'function' && !window.showToast.__fx) {
       const orig = window.showToast;
       window.showToast = function (msg) {

@@ -1,4 +1,4 @@
-// WhatsApp oficial (Cloud API de Meta): conexión de cada barbería con el registro integrado (Embedded Signup).
+// WhatsApp oficial (Cloud API de Meta): conexión de cada negocio con el registro integrado (Embedded Signup).
 // Variables: META_APP_SECRET (obligatoria para conectar), META_APP_ID y META_WA_CONFIG_ID (tienen valor por
 // defecto: no son secretos), META_GRAPH_VERSION (opcional), WA_TOKEN_KEY (opcional: clave para encriptar los
 // tokens; si no está se deriva de JWT_SECRET).
@@ -49,7 +49,7 @@ async function graph(method, path, { token, query, body } = {}) {
   return data;
 }
 
-// Canjea el código del registro integrado por el token de la barbería y deja el número listo:
+// Canjea el código del registro integrado por el token del negocio y deja el número listo:
 // verifica la cuenta, suscribe la app a sus eventos y registra el número (salvo coexistencia con la app).
 async function connectFromCode({ code, wabaId, phoneId, businessId, coexistence }) {
   const secret = process.env.META_APP_SECRET;

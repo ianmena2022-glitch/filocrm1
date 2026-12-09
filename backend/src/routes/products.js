@@ -12,7 +12,7 @@ const normProduct = (r) => r ? { ...r, stock: toQty(r.stock), stock_min: toQty(r
 
 // ── GET /api/products — listar productos activos ───────────────────────────
 router.get('/', auth, async (req, res) => {
-  // Los barberos ven los productos del shop padre
+  // Los profesionales ven los productos del shop padre
   const shopId = req.isBarber && req.parentShopId ? req.parentShopId : req.shopId;
   try {
     const result = await pool.query(
@@ -29,7 +29,7 @@ router.get('/', auth, async (req, res) => {
 router.get('/ventas', auth, async (req, res) => {
   const limit = parseInt(req.query.limit) || 20;
   const date  = req.query.date || null; // si viene ?date=YYYY-MM-DD, filtra ese día sin límite
-  // Los barberos ven solo sus propias ventas (registradas en el shop padre)
+  // Los profesionales ven solo sus propias ventas (registradas en el shop padre)
   const isBarber = req.isBarber && req.parentShopId;
   const shopId   = isBarber ? req.parentShopId : req.shopId;
   try {
@@ -74,7 +74,7 @@ router.get('/ventas', auth, async (req, res) => {
 
 // ── DELETE /api/products/ventas/:id — anular una venta cargada por error ───
 // Borra la venta y su ingreso en caja, y devuelve las unidades al stock (queda el
-// movimiento registrado). Solo el dueño. Si la comisión ya se liquidó al barbero, no se puede.
+// movimiento registrado). Solo el dueño. Si la comisión ya se liquidó al profesional, no se puede.
 router.delete('/ventas/:id', auth, async (req, res) => {
   if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede anular ventas' });
   const saleId = parseInt(req.params.id);
@@ -91,7 +91,7 @@ router.delete('/ventas/:id', auth, async (req, res) => {
     if (!v) { await db.query('ROLLBACK'); began = false; return res.status(404).json({ error: 'Venta no encontrada' }); }
     if (v.commission_settled) {
       await db.query('ROLLBACK'); began = false;
-      return res.status(409).json({ error: 'La comisión de esta venta ya se liquidó al barbero. No se puede anular.' });
+      return res.status(409).json({ error: 'La comisión de esta venta ya se liquidó al profesional. No se puede anular.' });
     }
     // Ingreso en caja de la venta (para saber qué día recalcular)
     const exp = await db.query(
@@ -137,7 +137,7 @@ router.delete('/ventas/:id', auth, async (req, res) => {
 
 // ── Consumo de insumos por turno ───────────────────────────────────────────
 // Interruptor del local: al completar un turno, preguntar qué insumos se usaron.
-// Los barberos leen el del local al que pertenecen.
+// Los profesionales leen el del local al que pertenecen.
 router.get('/supplies-setting', auth, async (req, res) => {
   const shopId = req.isBarber && req.parentShopId ? req.parentShopId : req.shopId;
   try {
@@ -250,7 +250,7 @@ router.post('/consume', auth, async (req, res) => {
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
-    // El turno tiene que ser de este local (y del barbero, si lo carga un barbero) y estar completado
+    // El turno tiene que ser de este local (y del profesional, si lo carga un profesional) y estar completado
     const appt = await db.query(
       'SELECT id, status, barber_id, client_name FROM appointments WHERE id=$1 AND shop_id=$2',
       [apptId, shopId]
@@ -258,7 +258,7 @@ router.post('/consume', auth, async (req, res) => {
     const a = appt.rows[0];
     let fail = null;
     if (!a) fail = [404, 'Turno no encontrado'];
-    else if (isBarber && a.barber_id && a.barber_id !== req.shopId) fail = [403, 'Ese turno es de otro barbero'];
+    else if (isBarber && a.barber_id && a.barber_id !== req.shopId) fail = [403, 'Ese turno es de otro profesional'];
     else if (a.status !== 'completed') fail = [400, 'El turno todavía no está completado'];
     if (fail) { await db.query('ROLLBACK'); return res.status(fail[0]).json({ error: fail[1] }); }
 
@@ -390,19 +390,19 @@ router.post('/:id/sell', auth, async (req, res) => {
   const qty = parseInt(quantity) || 1;
   if (qty < 1) return res.status(400).json({ error: 'La cantidad debe ser mayor a 0' });
 
-  // Si el que vende es un barbero, la venta va al shop padre y el barbero se asigna automáticamente
+  // Si el que vende es un profesional, la venta va al shop padre y el profesional se asigna automáticamente
   const isBarber  = req.isBarber && req.parentShopId;
   const shopId    = isBarber ? req.parentShopId : req.shopId;
   const autoBarberId   = isBarber ? req.shopId : (barber_id ? parseInt(barber_id) : null);
   const autoCommPct    = isBarber ? null : (barber_commission_pct ? parseFloat(barber_commission_pct) : null);
 
-  // Si el que vende es dueño/sucursal y pasó barber_id, validar que el barbero pertenezca al shop
+  // Si el que vende es dueño/sucursal y pasó barber_id, validar que el profesional pertenezca al shop
   if (!isBarber && barber_id) {
     const bCheck = await pool.query(
       'SELECT 1 FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
       [parseInt(barber_id), shopId]
     );
-    if (!bCheck.rows.length) return res.status(400).json({ error: 'Barbero inválido para este shop' });
+    if (!bCheck.rows.length) return res.status(400).json({ error: 'Profesional inválido para este shop' });
   }
 
   try {
@@ -421,7 +421,7 @@ router.post('/:id/sell', auth, async (req, res) => {
     const precio = parseFloat(unit_price) || parseFloat(p.precio_venta);
     const total  = precio * qty;
 
-    // Resolver comisión del barbero
+    // Resolver comisión del profesional
     // product_sale_commission_pct tiene prioridad; si es null, cae a barber_commission_pct
     let barberId = autoBarberId;
     let commPct  = autoCommPct;

@@ -208,7 +208,7 @@ app.get('/fila/:slug', (req, res) => {
   res.sendFile(path.join(publicDir, 'fila.html'));
 });
 
-// Dashboard barbero
+// Dashboard profesional
 app.get('/barber', (req, res) => {
   res.sendFile(path.join(publicDir, 'barber.html'));
 });
@@ -273,7 +273,7 @@ app.get('/tienda/:slug', async (req, res) => {
       const storeName = shop.store_name || shop.name;
       const location  = [shop.address, shop.city].filter(Boolean).join(', ');
       const title     = `${storeName} — Tienda de puntos | FILO`;
-      const desc      = `Canjea tus puntos en ${storeName}${location ? ` · ${location}` : ''}. Programa de fidelidad digital para barberías argentinas.`;
+      const desc      = `Canjea tus puntos en ${storeName}${location ? ` · ${location}` : ''}. Programa de fidelidad digital para negocios argentinas.`;
       const canonical = `https://filocrm.com.ar/tienda/${req.params.slug}`;
       const image     = shop.logo_url || 'https://filocrm.com.ar/logo_filo.png';
       const jsonLd = safeJsonLd({
@@ -342,7 +342,7 @@ app.get('/reservar/:slug', async (req, res) => {
         'image': image,
         'makesOffer': {
           '@type': 'Offer',
-          'description': 'Turno de barbería online'
+          'description': 'Turno de negocio online'
         }
       });
 
@@ -385,7 +385,7 @@ app.get('/sitemap.xml', async (req, res) => {
     { url: '/legal',     priority: '0.3', changefreq: 'yearly'  },
   ];
 
-  // Páginas dinámicas de reservas y tiendas (barberías activas con booking_slug)
+  // Páginas dinámicas de reservas y tiendas (negocios activas con booking_slug)
   let dynamicPages = [];
   try {
     const result = await pool.query(
@@ -446,23 +446,23 @@ app.get('/', (req, res) => {
     // Se oculta vía JS cuando la app carga. No es cloaking: el contenido es idéntico al visible.
     const prerender = `
 <div id="seo-prerender" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
-  <h1>Software para barberías en Argentina — FILO CRM</h1>
-  <p>FILO es el sistema todo-en-uno para barberías y peluquerías en Argentina. Gestión de turnos online, recordatorios automáticos por WhatsApp, fila digital, caja y estadísticas en tiempo real.</p>
-  <h2>Funciones de FILO para tu barbería</h2>
+  <h1>Software para negocios en Argentina — FILO CRM</h1>
+  <p>FILO es el sistema todo-en-uno para negocios y peluquerías en Argentina. Gestión de turnos online, recordatorios automáticos por WhatsApp, fila digital, caja y estadísticas en tiempo real.</p>
+  <h2>Funciones de FILO para tu negocio</h2>
   <ul>
-    <li>Turnos online: reservas las 24 horas desde el link de tu barbería, sin llamadas</li>
+    <li>Turnos online: reservas las 24 horas desde el link de tu negocio, sin llamadas</li>
     <li>Recordatorios por WhatsApp: mensajes automáticos para reducir ausencias</li>
     <li>Fila digital: tus clientes se anotan y esperan sin estar parados</li>
     <li>CRM de clientes: historial de cortes, preferencias y cumpleaños</li>
-    <li>Caja y estadísticas: ingresos, servicios más pedidos y rendimiento por barbero</li>
-    <li>Gestión de barberos: agenda individual para cada profesional del equipo</li>
+    <li>Caja y estadísticas: ingresos, servicios más pedidos y rendimiento por profesional</li>
+    <li>Gestión de profesionales: agenda individual para cada profesional del equipo</li>
     <li>Plan Enterprise: manejo de múltiples sucursales desde un solo panel</li>
   </ul>
   <h2>¿Por qué elegir FILO?</h2>
-  <p>FILO fue creado específicamente para barberías argentinas. A diferencia de otros sistemas genéricos, FILO incluye fila digital, integración con WhatsApp, programa de puntos para fidelizar clientes y soporte en español.</p>
+  <p>FILO fue creado específicamente para negocios argentinas. A diferencia de otros sistemas genéricos, FILO incluye fila digital, integración con WhatsApp, programa de puntos para fidelizar clientes y soporte en español.</p>
   <h2>Precios y planes</h2>
-  <p>FILO tiene 15 días de prueba gratis sin necesidad de tarjeta de crédito. Planes para barberías chicas (Starter), medianas (Staff) y cadenas con múltiples sucursales (Enterprise).</p>
-  <p>Software para barbería · Sistema de turnos barbería · App para barberos · Gestión de barbería Argentina · Turnos online barbería · CRM barbería</p>
+  <p>FILO tiene 15 días de prueba gratis sin necesidad de tarjeta de crédito. Planes para negocios chicas (Starter), medianas (Staff) y cadenas con múltiples sucursales (Enterprise).</p>
+  <p>Software para negocio · Sistema de turnos negocio · App para profesionales · Gestión de negocio Argentina · Turnos online negocio · CRM negocio</p>
 </div>
 <script>window.addEventListener('DOMContentLoaded',function(){var el=document.getElementById('seo-prerender');if(el)el.remove();})</script>`;
 

@@ -1,4 +1,4 @@
-// "¿Olvidaste tu contraseña?" — compartido por el login del CRM (/app) y el de barberos (/barber).
+// "¿Olvidaste tu contraseña?" — compartido por el login del CRM (/app) y el de profesionales (/barber).
 // Paso 1: email → se manda un código de 6 dígitos. Paso 2: código + contraseña nueva.
 // Uso: <script src="/forgot-password.js"></script> y openForgotPassword(emailOpcional)
 (function () {

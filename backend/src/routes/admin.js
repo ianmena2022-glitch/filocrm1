@@ -178,7 +178,7 @@ function ensureKpiColumn() {
   return _kpiColReady;
 }
 
-// GET /api/admin/accounts — listar todas las cuentas con jerarquía (sucursales y barberos)
+// GET /api/admin/accounts — listar todas las cuentas con jerarquía (sucursales y profesionales)
 router.get('/accounts', adminAuth, async (req, res) => {
   try {
     await ensureKpiColumn();
@@ -200,7 +200,7 @@ router.get('/accounts', adminAuth, async (req, res) => {
         -- App instalada (PWA) y notificaciones activadas
         (SELECT COUNT(*) FROM pwa_devices p WHERE p.shop_id = s.id)                    AS pwa_count,
         (SELECT MAX(p.last_seen) FROM pwa_devices p WHERE p.shop_id = s.id)            AS pwa_last_seen,
-        -- Última vez en línea: la cuenta misma, y la más reciente de su equipo (barberos y sucursales)
+        -- Última vez en línea: la cuenta misma, y la más reciente de su equipo (profesionales y sucursales)
         to_jsonb(s)->>'last_seen_at' AS last_seen_at,
         (SELECT MAX((to_jsonb(t)->>'last_seen_at')::timestamptz) FROM shops t
           WHERE t.parent_shop_id = s.id OR t.parent_enterprise_id = s.id)               AS team_last_seen_at,

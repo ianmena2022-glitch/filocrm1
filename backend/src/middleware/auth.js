@@ -25,7 +25,7 @@ module.exports = async function auth(req, res, next) {
     return res.status(401).json({ error: 'Token inválido o expirado' });
   }
 
-  // Un barbero dado de baja (o movido a otro local) no debe conservar acceso
+  // Un profesional dado de baja (o movido a otro local) no debe conservar acceso
   // mientras su token siga vigente: se verifica que siga vinculado al mismo local.
   if (payload.isBarber && payload.parentShopId) {
     try {
@@ -35,12 +35,12 @@ module.exports = async function auth(req, res, next) {
       if (!r.rows.length || r.rows[0].parent_shop_id !== payload.parentShopId) {
         return res.status(401).json({ error: 'Token inválido o expirado' });
       }
-      // Barbero de una sucursal que la cuenta principal desactivó
+      // Profesional de una sucursal que la cuenta principal desactivó
       if (r.rows[0].is_branch && r.rows[0].subscription_status === 'cancelled') {
         return res.status(401).json({ error: 'Esta sucursal fue desactivada. Pedile a la cuenta principal que la vuelva a activar.' });
       }
     } catch (e) {
-      console.error('[auth] no se pudo verificar al barbero:', e.message);
+      console.error('[auth] no se pudo verificar al profesional:', e.message);
       return res.status(503).json({ error: 'Error temporal, reintentá' });
     }
   }

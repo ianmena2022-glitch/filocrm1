@@ -45,7 +45,7 @@
     const hero = document.querySelector('#root section');
     if (!hero || document.querySelector('.fx-marquee')) return;
     const items = [['✓', 'Recordatorios por WhatsApp'], ['✓', 'Reservas online 24/7'], ['✓', 'Fila virtual'], ['✓', 'Caja y gastos'],
-      ['✓', 'Comisiones de barberos'], ['✓', 'Membresías'], ['✓', 'Puntos y premios'], ['✓', 'Varias sucursales'], ['✓', 'Clientes en fuga']];
+      ['✓', 'Comisiones de profesionales'], ['✓', 'Membresías'], ['✓', 'Puntos y premios'], ['✓', 'Varias sucursales'], ['✓', 'Clientes en fuga']];
     const row = items.map(([b, t]) => `<span><b>${b}</b>${t}</span>`).join('');
     const m = document.createElement('div');
     m.className = 'fx-marquee'; m.setAttribute('aria-hidden', 'true');

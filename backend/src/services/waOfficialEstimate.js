@@ -1,5 +1,5 @@
-// Cuánto le costaría a una barbería mandar sus avisos por WhatsApp oficial (Meta cobra por mensaje).
-// Se calcula con lo que la barbería realmente mandó por la vinculación con QR (contadores diarios);
+// Cuánto le costaría a un negocio mandar sus avisos por WhatsApp oficial (Meta cobra por mensaje).
+// Se calcula con lo que el negocio realmente mandó por la vinculación con QR (contadores diarios);
 // si no tiene historial por QR, con la actividad de su agenda y su fila del último mes.
 const pool = require('../db/pool');
 

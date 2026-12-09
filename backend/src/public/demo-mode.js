@@ -1,4 +1,4 @@
-// FILO — modo demo de la app (CRM y panel del barbero), para la demo pública de /demo.
+// FILO — modo demo de la app (CRM y panel del profesional), para la demo pública de /demo.
 // Se activa solo si la página se abre con ?demo=<cuenta> (ej. /app?demo=staff). Entonces:
 //  · el navegador usa un almacenamiento propio en memoria: no toca la sesión real de nadie;
 //  · ninguna consulta va al servidor: se responde con datos grabados (demo-data/<cuenta>.json),

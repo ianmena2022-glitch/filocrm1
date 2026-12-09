@@ -985,7 +985,7 @@ button, .btn, .nav-item, [role="button"], [onclick] { touch-action: manipulation
 }
 .client-card:hover { border-color: rgba(255,209,0,0.2); }
 
-/* Equipo: acciones del barbero (desktop) */
+/* Equipo: acciones del profesional (desktop) */
 .equipo-barber-actions { display:flex; gap:8px; flex-direction:column; align-items:flex-end; }
 .equipo-barber-actions-row { display:flex; gap:8px; }
 .equipo-barber-cta { font-size:12px; padding:6px 12px; background:linear-gradient(135deg,#FFD100,#ff9800); }
@@ -1636,7 +1636,7 @@ button, .btn, .nav-item, [role="button"], [onclick] { touch-action: manipulation
   .client-card { flex-wrap: wrap; gap: 8px; padding: 11px 13px; }
   .client-meta { gap: 6px; }
 
-  /* Equipo: acciones del barbero stackeadas prolijas en mobile */
+  /* Equipo: acciones del profesional stackeadas prolijas en mobile */
   .equipo-barber-actions {
     flex-basis: 100%;
     flex-direction: column !important;
@@ -2499,8 +2499,8 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
     <!-- Registro -->
     <div id="form-register" style="display:none">
       <div class="form-group">
-        <label>Nombre de tu barbería</label>
-        <input type="text" id="reg-name" placeholder="Barbería El Corte Fino">
+        <label>Nombre de tu negocio</label>
+        <input type="text" id="reg-name" placeholder="Negocio El Corte Fino">
       </div>
       <div class="form-group">
         <label>Tu email</label>
@@ -2535,7 +2535,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div id="reg-plan-starter" onclick="selectRegPlan('starter')" style="flex:1;padding:10px 8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:10px;cursor:pointer;text-align:center;transition:all .15s">
             <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,209,0,.6);margin-bottom:3px">Starter</div>
             <div style="font-size:16px;font-weight:700;color:#fff">$40.000</div>
-            <div style="font-size:10px;color:rgba(255,255,255,.3)">1 barbero</div>
+            <div style="font-size:10px;color:rgba(255,255,255,.3)">1 profesional</div>
           </div>
           <div id="reg-plan-staff" onclick="selectRegPlan('staff')" style="flex:1;padding:10px 8px;background:rgba(255,209,0,0.1);border:1px solid rgba(255,209,0,0.4);border-radius:10px;cursor:pointer;text-align:center;transition:all .15s">
             <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,209,0,.8);margin-bottom:3px">Staff ⭐</div>
@@ -2594,11 +2594,11 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </div>
 
-    <!-- Registro barbero con código -->
+    <!-- Registro profesional con código -->
     <div id="form-barber" style="display:none">
       <div style="text-align:center;margin-bottom:20px">
         <div style="font-size:32px;margin-bottom:6px">✂️</div>
-        <div style="font-size:15px;font-weight:700;margin-bottom:4px">Unirse como barbero</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">Unirse como profesional</div>
         <div style="font-size:13px;color:var(--gray)">Tu jefe te invitó a FILO</div>
       </div>
       <div class="form-group">
@@ -2693,7 +2693,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div style="font-size:28px;flex-shrink:0">🎁</div>
         <div style="flex:1;min-width:0">
           <div style="font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:.5px;color:#aaff00;margin-bottom:4px">¡NUEVO — Programa de Referidos!</div>
-          <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.5;margin-bottom:12px">Compartí tu link y <strong style="color:#fff">ganás 1 mes gratis</strong> por cada barbería que se una a FILO con tu referido.</div>
+          <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.5;margin-bottom:12px">Compartí tu link y <strong style="color:#fff">ganás 1 mes gratis</strong> por cada negocio que se una a FILO con tu referido.</div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="flex:1;min-width:0;background:rgba(0,0,0,.3);border:1px solid rgba(144,238,0,.2);border-radius:8px;padding:8px 12px;font-size:12px;font-family:monospace;color:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="referral-banner-link">Cargando...</div>
             <button onclick="copyReferralLink()" style="flex-shrink:0;background:#aaff00;color:#0a1400;border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:.5px;transition:all .2s" onmouseover="this.style.background='#ccff33'" onmouseout="this.style.background='#aaff00'" id="referral-copy-btn">📋 COPIAR</button>
@@ -2959,7 +2959,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <input type="date" id="agenda-date-picker" class="search-input" style="max-width:180px" onchange="setAgendaDate(this.value)">
         <select id="agenda-cat-filter" class="search-input" style="max-width:200px;display:none" onchange="agendaCatFilter=this.value;loadAgenda()"></select>
         <select id="agenda-barber-filter" class="search-input" style="max-width:200px;display:none" onchange="setAgendaBarberFilter(this.value)">
-          <option value="">👥 Todos los barberos</option>
+          <option value="">👥 Todos los profesionales</option>
         </select>
         <div style="margin-left:auto;font-size:13px;color:var(--gray)" id="agenda-summary"></div>
       </div>
@@ -3047,7 +3047,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div class="motor-card">
           <div class="motor-icon">💰</div>
           <div class="motor-title">SPLIT AUTOMÁTICO</div>
-          <div class="motor-desc">Al cerrar el día, FILO calcula automáticamente las comisiones de cada barbero.</div>
+          <div class="motor-desc">Al cerrar el día, FILO calcula automáticamente las comisiones de cada profesional.</div>
           <div id="split-summary" class="motor-stat-label" style="margin-bottom:20px">Cargando comisiones del día...</div>
           <button class="btn-motor secondary" onclick="showSection('dashboard')">📊 Ver dashboard</button>
         </div>
@@ -3086,7 +3086,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <p id="equipo-cap" style="font-size:12px;color:var(--yellow);margin-top:2px"></p>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
-          <button class="btn-add" onclick="openInviteModal()">+ Invitar barbero</button>
+          <button class="btn-add" onclick="openInviteModal()">+ Invitar profesional</button>
           <div class="topbar-user-group"><button class="btn-ajustes notif-bell" onclick="toggleNotifDropdown(event)" title="Notificaciones" style="position:relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="notif-badge" style="display:none;position:absolute;top:3px;right:3px;background:#ff4343;color:#fff;font-size:9px;font-weight:800;padding:2px 5px;border-radius:10px;min-width:16px;text-align:center;line-height:1;font-family:'Barlow Condensed',sans-serif;letter-spacing:.3px;box-shadow:0 0 0 2px #050d18"></span></button><button class="btn-ajustes" onclick="showSection('configuracion')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="cfg-btn-text">Ajustes</span></button><div style="width:1px;height:20px;background:rgba(255,255,255,.1)"></div><div class="tb-logout-wrap" onclick="logout()" title="Cerrar sesión"><div class="tb-avatar">?</div><span class="tb-uname"></span></div></div>
         </div>
       </div>
@@ -3094,7 +3094,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       <!-- Stats del equipo -->
       <div id="equipo-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:24px"></div>
 
-      <!-- Lista de barberos -->
+      <!-- Lista de profesionales -->
       <div id="equipo-list"></div>
 
       <!-- Toggle comisión -->
@@ -3102,7 +3102,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
           <div>
             <div style="font-size:14px;font-weight:700">💰 Split automático de comisiones</div>
-            <div style="font-size:12px;color:var(--gray);margin-top:3px">Al completar un turno, se calcula automáticamente la comisión de cada barbero</div>
+            <div style="font-size:12px;color:var(--gray);margin-top:3px">Al completar un turno, se calcula automáticamente la comisión de cada profesional</div>
           </div>
           <label style="position:relative;display:inline-block;width:52px;height:28px;cursor:pointer;flex-shrink:0">
             <input type="checkbox" id="toggle-commission" onchange="toggleCommission()" style="opacity:0;width:0;height:0;position:absolute">
@@ -3115,10 +3115,10 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </section>
 
-    <!-- Modal: Editar barbero (comisión + horarios) -->
+    <!-- Modal: Editar profesional (comisión + horarios) -->
     <div class="modal-overlay" id="modal-edit-barber" onclick="if(event.target===this)closeModal('modal-edit-barber')">
       <div class="modal" style="max-width:480px">
-        <div class="modal-title">✏️ Editar barbero</div>
+        <div class="modal-title">✏️ Editar profesional</div>
         <div class="modal-sub" id="edit-barber-name-title"></div>
 
         <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap">
@@ -3218,11 +3218,11 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </div>
 
-    <!-- Modal: Invitar barbero -->
+    <!-- Modal: Invitar profesional -->
     <div class="modal-overlay" id="modal-invite">
       <div class="modal">
-        <div class="modal-title">✂️ Invitar barbero</div>
-        <div class="modal-sub">Se genera un código único para que el barbero cree su cuenta</div>
+        <div class="modal-title">✂️ Invitar profesional</div>
+        <div class="modal-sub">Se genera un código único para que el profesional cree su cuenta</div>
         <div id="invite-result" style="display:none;margin-bottom:16px;padding:16px;background:rgba(255,209,0,0.08);border:1px solid rgba(255,209,0,0.3);border-radius:10px">
           <div style="font-size:12px;color:var(--gray);margin-bottom:6px">Código de invitación (válido 7 días):</div>
           <div id="invite-code" style="font-size:clamp(18px, 7vw, 28px);font-weight:900;letter-spacing:clamp(2px, 1.2vw, 6px);color:var(--yellow);font-family:'Oswald',sans-serif;word-break:break-all;overflow-wrap:anywhere"></div>
@@ -3235,7 +3235,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         </div>
         <div id="invite-form">
           <div class="form-field">
-            <label>Nombre del barbero (opcional)</label>
+            <label>Nombre del profesional (opcional)</label>
             <input type="text" id="invite-name" placeholder="Ej: Matías">
           </div>
           <div class="modal-actions">
@@ -3246,11 +3246,11 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </div>
 
-    <!-- Modal fotos barbero (portfolio) -->
+    <!-- Modal fotos profesional (portfolio) -->
     <div class="modal-overlay" id="modal-barber-photos" onclick="if(event.target===this)closeModal('modal-barber-photos')">
       <div class="modal" style="max-width:560px">
         <div class="modal-header">
-          <h2>📸 Fotos de <span id="bp-barber-name">Barbero</span></h2>
+          <h2>📸 Fotos de <span id="bp-barber-name">Profesional</span></h2>
           <button class="modal-close" onclick="closeModal('modal-barber-photos')">×</button>
         </div>
 
@@ -3281,7 +3281,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </div>
 
-    <!-- Modal liquidación barbero -->
+    <!-- Modal liquidación profesional -->
     <div class="modal-overlay" id="modal-settlement" style="display:none" onclick="if(event.target===this)closeSettlementModal()">
       <div class="modal" style="max-width:500px">
         <div class="modal-header">
@@ -3298,7 +3298,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       </div>
     </div>
 
-    <!-- Modal bonus a barbero -->
+    <!-- Modal bonus a profesional -->
     <div class="modal-overlay" id="modal-bonus" style="display:none" onclick="if(event.target===this)document.getElementById('modal-bonus').style.display='none'">
       <div class="modal" style="max-width:420px">
         <div class="modal-header">
@@ -3306,7 +3306,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <button class="modal-close" onclick="document.getElementById('modal-bonus').style.display='none'">×</button>
         </div>
         <div class="modal-body">
-          <div style="font-size:12px;color:var(--gray);margin-bottom:4px">Barbero</div>
+          <div style="font-size:12px;color:var(--gray);margin-bottom:4px">Profesional</div>
           <div id="bonus-barber-name" style="font-size:16px;font-weight:700;color:var(--w);margin-bottom:16px"></div>
           <div class="form-group">
             <label class="form-label">Monto ($)</label>
@@ -3317,7 +3317,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <input type="text" class="form-input" id="bonus-note" placeholder="Ej: Premio por buen desempeño">
           </div>
           <div style="font-size:12px;color:rgba(255,255,255,0.5);line-height:1.5;padding:10px 12px;background:rgba(74,222,128,0.06);border:1px solid rgba(74,222,128,0.15);border-radius:8px">
-            💡 El monto se suma 100% a la próxima liquidación del barbero. No se descuenta comisión.
+            💡 El monto se suma 100% a la próxima liquidación del profesional. No se descuenta comisión.
           </div>
         </div>
         <div class="modal-actions">
@@ -3620,9 +3620,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       <!-- Llamar al siguiente desde la cuenta del dueño / caja -->
       <div style="background:rgba(255,209,0,.07);border:1px solid rgba(255,209,0,.18);border-radius:12px;padding:14px 18px;margin-bottom:16px">
         <div style="font-size:13px;font-weight:700;color:var(--yellow);margin-bottom:4px">📣 Llamar al siguiente</div>
-        <div style="font-size:12px;color:rgba(255,255,255,.45);margin-bottom:10px">Elegí quién lo va a atender: se llama primero a los que pidieron a ese barbero y después a los "cualquiera". Los barberos también pueden llamar desde su pantalla.</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.45);margin-bottom:10px">Elegí quién lo va a atender: se llama primero a los que pidieron a ese profesional y después a los "cualquiera". Los profesionales también pueden llamar desde su pantalla.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <div style="flex:1;min-width:180px"><select id="fila-next-barber"><option value="">Sin barbero / lo atiendo yo</option></select></div>
+          <div style="flex:1;min-width:180px"><select id="fila-next-barber"><option value="">Sin profesional / lo atiendo yo</option></select></div>
           <button id="fila-next-btn" onclick="callNextInQueue()" class="btn-add" style="white-space:nowrap">▶ Llamar siguiente</button>
         </div>
       </div>
@@ -3759,7 +3759,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <div class="ent-kpi-value" id="ent-branch-count">0</div>
           </div>
           <div class="ent-kpi-block">
-            <div class="ent-kpi-label">BARBEROS</div>
+            <div class="ent-kpi-label">PROFESIONALES</div>
             <div class="ent-kpi-value" id="ent-barber-count">0</div>
           </div>
           <div class="ent-kpi-block">
@@ -3794,7 +3794,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       <div class="topbar">
         <div class="topbar-left">
           <h1>Referidos 🎁</h1>
-          <p>Invitá barberías y ganá 1 mes gratis por cada una</p>
+          <p>Invitá negocios y ganá 1 mes gratis por cada una</p>
         </div>
       </div>
       <div style="max-width:640px;padding:0 20px 60px">
@@ -3804,7 +3804,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div style="position:absolute;top:-40px;left:50%;transform:translateX(-50%);width:200px;height:200px;background:radial-gradient(circle,rgba(144,238,0,.1),transparent 70%);pointer-events:none"></div>
           <div style="font-size:48px;margin-bottom:12px">🎁</div>
           <div style="font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;color:#aaff00;letter-spacing:1px;margin-bottom:8px">1 MES GRATIS POR REFERIDO</div>
-          <div style="font-size:14px;color:rgba(255,255,255,.65);line-height:1.6">Cada barbería que se registre con tu link y active su suscripción<br>te da <strong style="color:#fff">1 mes gratis</strong> en tu cuenta automáticamente.</div>
+          <div style="font-size:14px;color:rgba(255,255,255,.65);line-height:1.6">Cada negocio que se registre con tu link y active su suscripción<br>te da <strong style="color:#fff">1 mes gratis</strong> en tu cuenta automáticamente.</div>
         </div>
 
         <!-- Tu link -->
@@ -3856,7 +3856,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div style="display:flex;flex-direction:column;gap:14px">
             <div style="display:flex;gap:12px;align-items:flex-start">
               <div style="width:28px;height:28px;background:rgba(170,255,0,.15);border:1px solid rgba(170,255,0,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#aaff00;flex-shrink:0">1</div>
-              <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5">Copiá tu link de referido y mandáselo a barberos que conozcas</div>
+              <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5">Copiá tu link de referido y mandáselo a profesionales que conozcas</div>
             </div>
             <div style="display:flex;gap:12px;align-items:flex-start">
               <div style="width:28px;height:28px;background:rgba(170,255,0,.15);border:1px solid rgba(170,255,0,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#aaff00;flex-shrink:0">2</div>
@@ -3922,15 +3922,15 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
         <!-- CFG-ITEM: Datos del local -->
         <div class="cfg-item is-active" data-cfg-item="local">
-          <div class="cfg-crumb">Mi barbería / Datos del local</div>
-          <h2 class="cfg-item-title">Datos de la barbería</h2>
+          <div class="cfg-crumb">Mi negocio / Datos del local</div>
+          <h2 class="cfg-item-title">Datos del negocio</h2>
           <p class="cfg-item-desc">Nombre, dirección y datos básicos. Visibles en tu link público de reservas.</p>
         <div class="settings-section">
-          <div class="settings-section-title">✂️ Mi barbería</div>
+          <div class="settings-section-title">✂️ Mi negocio</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
             <div class="form-field" style="margin-bottom:0">
-              <label>Nombre de la barbería</label>
-              <input type="text" id="cfg-name" placeholder="Mi Barbería">
+              <label>Nombre del negocio</label>
+              <input type="text" id="cfg-name" placeholder="Mi Negocio">
             </div>
             <div class="form-field" style="margin-bottom:0">
               <label>Ciudad</label>
@@ -3957,7 +3957,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
                   <details style="margin-top:6px">
                     <summary style="cursor:pointer;font-size:11px;color:var(--yellow);list-style:none">¿De dónde lo saco?</summary>
                     <div style="font-size:11px;color:var(--gray);line-height:1.6;margin-top:6px">
-                      1. Buscá tu barbería en Google (o abrí el <strong>Perfil de Negocio de Google</strong>) con la cuenta que la administra.<br>
+                      1. Buscá tu negocio en Google (o abrí el <strong>Perfil de Negocio de Google</strong>) con la cuenta que la administra.<br>
                       2. Tocá <strong>"Pedir reseñas"</strong> (o "Obtener más reseñas").<br>
                       3. Copiá el link que te muestra (empieza con <em>g.page/r/</em>) y pegalo acá.<br>
                       Con este link, el botón <strong>"Dejanos tu reseña"</strong> de tu página de reservas abre directo la ventana para calificar. Si lo dejás vacío, el botón abre tu link de Google Maps.
@@ -4004,11 +4004,11 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             </label>
           </div>
 
-          <!-- Toggle elección de barbero — solo Staff/Enterprise -->
+          <!-- Toggle elección de profesional — solo Staff/Enterprise -->
           <div id="toggle-barber-choice-wrap" style="margin-top:10px;display:none;align-items:center;justify-content:space-between;padding:14px 16px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:12px">
             <div>
-              <div style="font-size:13px;font-weight:700">✂️ Elección de barbero</div>
-              <div style="font-size:11px;color:var(--gray);margin-top:3px">El cliente puede elegir su barbero al reservar online</div>
+              <div style="font-size:13px;font-weight:700">✂️ Elección de profesional</div>
+              <div style="font-size:11px;color:var(--gray);margin-top:3px">El cliente puede elegir su profesional al reservar online</div>
             </div>
             <label style="position:relative;display:inline-block;width:52px;height:28px;cursor:pointer;flex-shrink:0">
               <input type="checkbox" id="toggle-barber-choice" onchange="toggleBarberChoice()" style="opacity:0;width:0;height:0;position:absolute">
@@ -4023,7 +4023,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
               <div>
                 <div style="font-size:13px;font-weight:700">🎁 Bonus por "cualquier profesional"</div>
-                <div style="font-size:11px;color:var(--gray);margin-top:3px;line-height:1.45">Si el cliente elige "cualquier profesional" al reservar online o en la fila, suma puntos extra al cobrar. El turno va al barbero libre con menos trabajo, así el trabajo se reparte parejo.</div>
+                <div style="font-size:11px;color:var(--gray);margin-top:3px;line-height:1.45">Si el cliente elige "cualquier profesional" al reservar online o en la fila, suma puntos extra al cobrar. El turno va al profesional libre con menos trabajo, así el trabajo se reparte parejo.</div>
               </div>
               <label style="position:relative;display:inline-block;width:52px;height:28px;cursor:pointer;flex-shrink:0">
                 <input type="checkbox" id="toggle-any-bonus" onchange="saveAnyBonus()" style="opacity:0;width:0;height:0;position:absolute">
@@ -4041,7 +4041,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
               </div>
               <span id="any-bonus-example" style="font-size:11px;color:var(--gray)"></span>
             </div>
-            <div id="any-bonus-note" style="display:none;margin-top:10px;font-size:11px;color:#fbbf24">⚠️ Para que el cliente vea esta opción tiene que estar activada "Elección de barbero" y tener 2 o más barberos.</div>
+            <div id="any-bonus-note" style="display:none;margin-top:10px;font-size:11px;color:#fbbf24">⚠️ Para que el cliente vea esta opción tiene que estar activada "Elección de profesional" y tener 2 o más profesionales.</div>
           </div>
         </div>
 
@@ -4049,7 +4049,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
         <!-- CFG-ITEM: Imagen y branding -->
         <div class="cfg-item" data-cfg-item="branding">
-          <div class="cfg-crumb">Mi barbería / Imagen y branding</div>
+          <div class="cfg-crumb">Mi negocio / Imagen y branding</div>
           <h2 class="cfg-item-title">Imagen y branding</h2>
           <p class="cfg-item-desc">Subí tu logo y una foto de portada. Se ven en tu link público de reservas y en la vista del equipo.</p>
           <div class="settings-section">
@@ -4079,13 +4079,13 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
               </div>
             </div>
 
-            <!-- Toggle self-upload para barberos -->
+            <!-- Toggle self-upload para profesionales -->
             <div style="padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:10px">
               <label style="display:flex;align-items:center;gap:12px;cursor:pointer">
                 <input type="checkbox" id="brand-self-upload" onchange="toggleSelfUpload(this.checked)" style="width:18px;height:18px;cursor:pointer;flex-shrink:0">
                 <div style="flex:1">
-                  <div style="font-size:14px;font-weight:600;color:#fff">Permitir que los barberos suban sus propias fotos</div>
-                  <div style="font-size:11.5px;color:rgba(255,255,255,.55);margin-top:3px">Cada barbero podrá subir su foto de perfil y hasta 10 fotos de trabajos desde su propio dashboard.</div>
+                  <div style="font-size:14px;font-weight:600;color:#fff">Permitir que los profesionales suban sus propias fotos</div>
+                  <div style="font-size:11.5px;color:rgba(255,255,255,.55);margin-top:3px">Cada profesional podrá subir su foto de perfil y hasta 10 fotos de trabajos desde su propio dashboard.</div>
                 </div>
               </label>
             </div>
@@ -4149,7 +4149,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
         <!-- CFG-ITEM: Intervalo de turnos -->
         <div class="cfg-item" data-cfg-item="slot">
-          <div class="cfg-crumb">Mi barbería / Intervalo</div>
+          <div class="cfg-crumb">Mi negocio / Intervalo</div>
           <h2 class="cfg-item-title">Intervalo entre turnos</h2>
           <p class="cfg-item-desc">Cada cuántos minutos se ofrecen horarios en el link público. No afecta turnos manuales desde el panel.</p>
         <!-- Intervalo de turnos -->
@@ -4247,7 +4247,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
         <!-- CFG-ITEM: Horarios -->
         <div class="cfg-item" data-cfg-item="schedule">
-          <div class="cfg-crumb">Mi barbería / Horarios</div>
+          <div class="cfg-crumb">Mi negocio / Horarios</div>
           <h2 class="cfg-item-title">Horarios de atención</h2>
           <p class="cfg-item-desc">Días y rangos horarios en los que tu equipo acepta turnos.</p>
         <!-- Horarios — acordeón -->
@@ -4265,7 +4265,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
         <!-- CFG-ITEM: Días no laborables -->
         <div class="cfg-item" data-cfg-item="closed-days">
-          <div class="cfg-crumb">Mi barbería / Días no laborables</div>
+          <div class="cfg-crumb">Mi negocio / Días no laborables</div>
           <h2 class="cfg-item-title">Feriados, vacaciones y horarios especiales</h2>
           <p class="cfg-item-desc">Fechas en las que no abrís, o en las que abrís con otro horario. Se reflejan en el calendario público de reservas.</p>
         <!-- Días no laborables -->
@@ -4276,7 +4276,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           </div>
           <div id="cfg-closed-days-body" style="display:none;padding:0 22px 18px">
             <div style="font-size:13px;color:rgba(255,255,255,.45);margin-bottom:16px;line-height:1.5">
-              Programá fechas extraordinarias en que la barbería no abre — feriados, vacaciones, etc. No aparecerán disponibles en el sistema de reservas.
+              Programá fechas extraordinarias en que el negocio no abre — feriados, vacaciones, etc. No aparecerán disponibles en el sistema de reservas.
             </div>
             <div id="cd-scope" class="bd-scope"></div>
             <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
@@ -4365,7 +4365,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
               <span class="wpp-risk-icon">i</span>
               <div>
                 <div class="wpp-risk-title">Cómo funciona esta conexión</div>
-                <div class="wpp-risk-sub">FILO se vincula a tu WhatsApp como un dispositivo más, igual que WhatsApp Web. No es la conexión oficial de Meta, así que existe una posibilidad de que WhatsApp restrinja el número. Depende sobre todo de cuántos mensajes se mandan: con el volumen normal de una barbería (recordatorios y confirmaciones) el riesgo es bajo.</div>
+                <div class="wpp-risk-sub">FILO se vincula a tu WhatsApp como un dispositivo más, igual que WhatsApp Web. No es la conexión oficial de Meta, así que existe una posibilidad de que WhatsApp restrinja el número. Depende sobre todo de cuántos mensajes se mandan: con el volumen normal de un negocio (recordatorios y confirmaciones) el riesgo es bajo.</div>
               </div>
             </div>
             <details class="wpp-risk-details">
@@ -4432,7 +4432,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div class="meta-soon-desc">Estamos integrando la API oficial de WhatsApp Business. Vas a poder conectar tu número directo con Meta, sin códigos QR y sin el riesgo de restricciones de las conexiones no oficiales.</div>
           <div class="meta-soon-grid">
             <div class="meta-soon-feat"><span>✓</span><div><strong>Sin riesgo de bloqueo</strong><small>por usar una conexión no oficial</small></div></div>
-            <div class="meta-soon-feat"><span>✓</span><div><strong>Perfil de empresa</strong><small>con nombre, logo y datos de tu barbería</small></div></div>
+            <div class="meta-soon-feat"><span>✓</span><div><strong>Perfil de empresa</strong><small>con nombre, logo y datos de tu negocio</small></div></div>
             <div class="meta-soon-feat"><span>✓</span><div><strong>Siempre conectado</strong><small>no depende de tu celular ni de vincular dispositivos</small></div></div>
             <div class="meta-soon-feat"><span>✓</span><div><strong>Plantillas aprobadas</strong><small>recordatorios y confirmaciones validados por Meta</small></div></div>
           </div>
@@ -4518,7 +4518,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div class="cfg-item" data-cfg-item="booking-link">
           <div class="cfg-crumb">Comunicación / Link de reservas</div>
           <h2 class="cfg-item-title">Link público de reservas</h2>
-          <p class="cfg-item-desc">El link que compartís con tus clientes para que reserven ellos mismos. Único por barbería.</p>
+          <p class="cfg-item-desc">El link que compartís con tus clientes para que reserven ellos mismos. Único por negocio.</p>
         <!-- Link de reservas -->
         <div class="settings-section">
           <div class="settings-section-title">🔗 Link de reservas</div>
@@ -4543,7 +4543,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div class="cfg-item" data-cfg-item="services">
           <div class="cfg-crumb">Catálogo / Servicios</div>
           <h2 class="cfg-item-title">Servicios y precios</h2>
-          <p class="cfg-item-desc">Lo que tu barbería ofrece. Los clientes eligen uno al reservar.</p>
+          <p class="cfg-item-desc">Lo que tu negocio ofrece. Los clientes eligen uno al reservar.</p>
         <!-- Categorías de servicios -->
         <div class="settings-section" style="margin-bottom:14px">
           <div class="settings-section-title">🎨 Categorías</div>
@@ -4680,7 +4680,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div class="cfg-item" data-cfg-item="payment-methods">
           <div class="cfg-crumb">Pagos / Métodos de pago</div>
           <h2 class="cfg-item-title">Métodos de pago</h2>
-          <p class="cfg-item-desc">Formas de cobro que tu barbería acepta. Aparecen al cerrar un turno o venta.</p>
+          <p class="cfg-item-desc">Formas de cobro que tu negocio acepta. Aparecen al cerrar un turno o venta.</p>
         <!-- Métodos de pago — acordeón -->
         <div class="settings-section" id="payment-methods-section" style="padding:0;overflow:hidden">
           <div onclick="toggleTpl('cfg-payment-body')" style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;cursor:pointer">
@@ -4785,9 +4785,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <div style="font-size:11px;color:var(--gray);margin-top:4px">Solo si el cliente no está en la lista de arriba</div>
       </div>
 
-      <!-- Barbero -->
+      <!-- Profesional -->
       <div class="form-field" id="rf-barber-wrap" style="margin-bottom:0">
-        <label>Barbero</label>
+        <label>Profesional</label>
         <select id="rf-barber" style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 16px;color:var(--w);font-size:14px;font-family:'Barlow',sans-serif;outline:none">
           <option value="">-- Sin asignar --</option>
         </select>
@@ -4896,9 +4896,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <input type="time" id="t-time" step="60">
         <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:4px">Cualquier hora. No se aplica el intervalo configurado.</div>
       </div>
-      <!-- Barbero (visible solo si el plan tiene comisiones activas) -->
+      <!-- Profesional (visible solo si el plan tiene comisiones activas) -->
       <div class="form-field" id="t-barber-field" style="display:none">
-        <label>Barbero</label>
+        <label>Profesional</label>
         <select id="t-barber-select" onchange="onTurnoBarberChange()">
           <option value="">— Sin asignar —</option>
         </select>
@@ -5201,7 +5201,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <label>Comisión personalizada (%) <span style="font-weight:400;font-size:11px;color:var(--gray)">— opcional</span></label>
         <input type="number" id="svc-commission" placeholder="Ej: 40" min="0" max="100" step="1">
         <div style="font-size:11px;color:var(--gray);margin-top:4px;line-height:1.4">
-          Si lo dejás vacío, se usa la comisión del barbero configurada en <strong>Configuración</strong>.
+          Si lo dejás vacío, se usa la comisión del profesional configurada en <strong>Configuración</strong>.
         </div>
       </div>
       <div class="form-field" style="grid-column:1/-1">
@@ -5321,7 +5321,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         </select>
       </div>
       <div class="form-field" id="edit-a-barber-field" style="grid-column:1/-1;display:none">
-        <label>Barbero</label>
+        <label>Profesional</label>
         <select id="edit-a-barber">
           <option value="">— Sin asignar —</option>
         </select>
@@ -5364,7 +5364,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
         <label>Comisión personalizada (%) <span style="font-weight:400;font-size:11px;color:var(--gray)">— opcional</span></label>
         <input type="number" id="edit-s-commission" placeholder="Ej: 40" min="0" max="100" step="1">
         <div style="font-size:11px;color:var(--gray);margin-top:4px;line-height:1.4">
-          Si lo dejás vacío, se usa la comisión del barbero configurada en <strong>Configuración</strong>.
+          Si lo dejás vacío, se usa la comisión del profesional configurada en <strong>Configuración</strong>.
         </div>
       </div>
       <div class="form-field" style="grid-column:1/-1">
@@ -5584,7 +5584,7 @@ function checkInviteCode() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('invite');
   if (code) {
-    // Mostrar tab de barbero
+    // Mostrar tab de profesional
     document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
     document.getElementById('form-login').style.display = 'none';
     document.getElementById('form-register').style.display = 'none';
@@ -6319,7 +6319,7 @@ async function paywallSubscribe() { openQRPaywall(); } // redirigir al nuevo flu
 function checkPaywall() {
   if (!currentShop) return;
   if (currentShop.is_test || currentShop.plan === 'test') return;
-  // Barberos y sucursales dependen de la cuenta que paga: si está vencida, el servidor
+  // Profesionales y sucursales dependen de la cuenta que paga: si está vencida, el servidor
   // responde 402 y ahí se muestra el paywall.
   if (currentShop.is_barber || currentShop.is_branch) return;
   const status = currentShop.subscription_status;
@@ -6364,7 +6364,7 @@ function dismissWppBanner() {
 
 async function checkWppStatus() {
   if (!currentShop) return;
-  if (currentShop.is_barber) return; // nunca para barberos
+  if (currentShop.is_barber) return; // nunca para profesionales
   if (sessionStorage.getItem('wpp_banner_dismissed') === '1') return;
 
   const isEntOwner = currentShop.is_enterprise_owner;
@@ -6399,7 +6399,7 @@ async function checkWppStatus() {
   } else {
     // WhatsApp bloqueó el número: avisar en vez de pedir que lo reconecten ya
     if (currentShop.wpp_banned) {
-      showWppBanner(`<span>WhatsApp bloqueó el número de la barbería. Recuperalo desde el celular y esperá unos días antes de reconectarlo.</span> <a onclick="goToWhatsAppConfig()">Ver qué hacer →</a>`,
+      showWppBanner(`<span>WhatsApp bloqueó el número del negocio. Recuperalo desde el celular y esperá unos días antes de reconectarlo.</span> <a onclick="goToWhatsAppConfig()">Ver qué hacer →</a>`,
         { title: 'Número bloqueado por WhatsApp', icon: '⛔' });
       return;
     }
@@ -6474,7 +6474,7 @@ async function startApp() {
   }
 
   // Verificar acceso: trial activo, suscripción activa o test. El dueño enterprise paga como
-  // cualquier cuenta; barberos y sucursales dependen de la cuenta que paga (el servidor responde 402).
+  // cualquier cuenta; profesionales y sucursales dependen de la cuenta que paga (el servidor responde 402).
   if (currentShop && !currentShop.is_test && currentShop.plan !== 'test'
       && !currentShop.is_barber && !currentShop.is_branch) {
     const status = currentShop.subscription_status;
@@ -7429,8 +7429,8 @@ async function fillQueueNextBarbers() {
     try { window._barbersList = await api('GET', '/barbers'); } catch (_) { window._barbersList = []; }
   }
   const keep = sel.value;
-  sel.innerHTML = '<option value="">Sin barbero / lo atiendo yo</option>' +
-    (window._barbersList || []).map(b => `<option value="${b.id}">${escHtml(b.name || 'Barbero')}</option>`).join('');
+  sel.innerHTML = '<option value="">Sin profesional / lo atiendo yo</option>' +
+    (window._barbersList || []).map(b => `<option value="${b.id}">${escHtml(b.name || 'Profesional')}</option>`).join('');
   sel.value = keep;
   sel.dataset.loaded = '1';
 }
@@ -7482,7 +7482,7 @@ async function openWalkInPayment(entryId, clientName, preServiceName='', prePric
 
   const barberSection = (_walkInBarbers.length > 0 && currentShop?.commission_enabled)
     ? `<div style="margin-bottom:16px">
-        <label style="font-size:12px;color:rgba(255,255,255,.4);display:block;margin-bottom:6px">Barbero que atendió</label>
+        <label style="font-size:12px;color:rgba(255,255,255,.4);display:block;margin-bottom:6px">Profesional que atendió</label>
         <select id="wip-barber" style="width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:11px 14px;color:white;font-size:14px;box-sizing:border-box">
           <option value="">— Sin asignar —</option>
           ${_walkInBarbers.map(b => `<option value="${b.id}" data-pct="${b.barber_commission_pct||50}"${preBarberId && String(preBarberId) === String(b.id) ? ' selected' : ''}>${escHtml(b.name)} (${b.barber_commission_pct||50}%)</option>`).join('')}
@@ -7628,7 +7628,7 @@ async function confirmWalkInPayment() {
     });
     document.getElementById('walkin-payment-popup')?.remove();
     if (done && done.already_completed) {
-      showToast('ℹ️', 'Ya estaba cobrado', 'Este cliente ya se había cobrado (desde la agenda o el barbero).');
+      showToast('ℹ️', 'Ya estaba cobrado', 'Este cliente ya se había cobrado (desde la agenda o el profesional).');
       loadQueue();
       return;
     }
@@ -7695,7 +7695,7 @@ function showFilaQR() {
     overlay.innerHTML = `
       <div style="background:#0a1828;border:1px solid rgba(255,209,0,.2);border-radius:20px;padding:28px 28px 22px;text-align:center;max-width:360px;width:92%">
         <div style="font-family:'Oswald',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;color:rgba(255,209,0,.8);margin-bottom:4px;text-transform:uppercase">QR Fila Digital</div>
-        <div style="font-size:12px;color:var(--gray);margin-bottom:18px">Mostralo en la barbería para que los clientes se anoten</div>
+        <div style="font-size:12px;color:var(--gray);margin-bottom:18px">Mostralo en el negocio para que los clientes se anoten</div>
         <img id="fila-qr-img" src="" alt="QR" style="width:300px;height:300px;border-radius:14px;background:#fff;display:block;margin:0 auto">
         <div id="fila-qr-link" style="font-size:11px;color:var(--gray);margin-top:10px;word-break:break-all"></div>
         <div style="display:flex;gap:10px;margin-top:18px">
@@ -7720,7 +7720,7 @@ function showFilaQR() {
 function printFilaQR() {
   const slug     = _queueSlug;
   if (!slug) return;
-  const shopName = currentShop?.name || 'Tu Barbería';
+  const shopName = currentShop?.name || 'Tu Negocio';
   const rawLink  = `${window.location.origin}/fila/${slug}`;
   const qrUrl    = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&data=${encodeURIComponent(rawLink)}`;
   const logoUrl  = `${window.location.origin}/logo_filo.png`;
@@ -8244,14 +8244,14 @@ function formatDateLabel(dateStr) {
   return d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-var agendaBarberFilter = ''; // '' = todos, 'unassigned' = sin asignar, id string = ese barbero
+var agendaBarberFilter = ''; // '' = todos, 'unassigned' = sin asignar, id string = ese profesional
 
 function populateAgendaBarberFilter(barbers, hasUnassigned) {
   const sel = document.getElementById('agenda-barber-filter');
   if (!sel) return;
   if (!barbers.length) { sel.style.display = 'none'; return; }
   const prev = agendaBarberFilter;
-  sel.innerHTML = '<option value="">👥 Todos los barberos</option>'
+  sel.innerHTML = '<option value="">👥 Todos los profesionales</option>'
     + barbers.map(b => `<option value="${b.id}">${escHtml(b.name)}</option>`).join('')
     + (hasUnassigned ? '<option value="unassigned">— Sin asignar —</option>' : '');
   sel.value = prev;
@@ -8264,7 +8264,7 @@ async function loadAgenda() {
   document.getElementById('agenda-date-picker').value = agendaDate;
   skeletonList('agenda-list', { rows: 4, variant: 'card' });
 
-  // Cargar barberos (si todavía no están) para poder agrupar / filtrar
+  // Cargar profesionales (si todavía no están) para poder agrupar / filtrar
   if (!window._barbersList) {
     try { window._barbersList = await api('GET', '/barbers'); } catch(_) { window._barbersList = []; }
   }
@@ -8292,7 +8292,7 @@ async function loadAgenda() {
       // Shop sin equipo: lista plana como antes
       el.innerHTML = appts.map(a => renderApptCard(a)).join('');
     } else {
-      // Agrupar por barbero
+      // Agrupar por profesional
       const groups = new Map();              // barberId → { name, color, appts[] }
       const unassigned = [];
       for (const b of barbers) groups.set(String(b.id), { name: b.name, color: b.barber_color || null, appts: [] });
@@ -8317,7 +8317,7 @@ async function loadAgenda() {
       }
       el.innerHTML = sections.length
         ? sections.join('')
-        : '<div class="empty-state"><div class="icon">👤</div><h3>Sin turnos para ese barbero</h3><p>Probá cambiar de barbero o fecha.</p></div>';
+        : '<div class="empty-state"><div class="icon">👤</div><h3>Sin turnos para ese profesional</h3><p>Probá cambiar de profesional o fecha.</p></div>';
     }
 
     const total = appts.reduce((s, a) => s + (a.status === 'completed' ? parseFloat(a.price||0) : 0), 0);
@@ -8498,8 +8498,8 @@ function showPaymentPopup(apptId, edit = null) {
       <div style="margin-bottom:14px">
         <label style="font-size:12px;color:var(--gray);display:block;margin-bottom:6px">¿Quién lo atendió? (para su comisión)</label>
         <select id="pay-barber">
-          <option value="">Sin barbero / el dueño</option>
-          ${(window._barbersList || []).map(b => `<option value="${b.id}">${escHtml(b.name || 'Barbero')}</option>`).join('')}
+          <option value="">Sin profesional / el dueño</option>
+          ${(window._barbersList || []).map(b => `<option value="${b.id}">${escHtml(b.name || 'Profesional')}</option>`).join('')}
         </select>
       </div>` : ''}
       <div id="pay-mode-single">
@@ -8785,7 +8785,7 @@ async function confirmPayment(apptId) {
     if (document.getElementById('sec-agenda').classList.contains('active')) loadAgenda();
     await loadCashSummary();
   } catch(e) {
-    // Si ya lo había cobrado otro (p.ej. el barbero): cerrar y refrescar para que se vea cobrado
+    // Si ya lo había cobrado otro (p.ej. el profesional): cerrar y refrescar para que se vea cobrado
     if (/ya fue cobrado/i.test(e.message || '')) {
       document.getElementById('payment-popup')?.remove();
       showToast('ℹ️', 'Ya estaba cobrado', e.message);
@@ -9059,7 +9059,7 @@ function renderCategoryModal() {
       <label><input type="checkbox" ${d.active ? 'checked' : ''} onchange="this.closest('.cat-day').classList.toggle('off',!this.checked)"> ${label}</label>
       <input type="time" class="cd-from" value="${r.start}"> <span style="color:var(--gray);font-size:12px">a</span> <input type="time" class="cd-to" value="${r.end}">
     </div>`;
-  }).join('') : '<div style="font-size:12px;color:var(--gray);margin-top:6px">Usa los días y horarios de Mi barbería → Horarios.</div>';
+  }).join('') : '<div style="font-size:12px;color:var(--gray);margin-top:6px">Usa los días y horarios de Mi negocio → Horarios.</div>';
 }
 function catReadDays() {
   if (!_catEdit.schedule) return;
@@ -9263,7 +9263,7 @@ function onTurnoBarberChange() {
 
 async function selectFirstAvailableBarber() {
   const barbers = window._barbersList || [];
-  if (!barbers.length) return showToast('⚠️', 'Sin barberos', 'No hay barberos cargados');
+  if (!barbers.length) return showToast('⚠️', 'Sin profesionales', 'No hay profesionales cargados');
   const date = document.getElementById('t-date').value || agendaDate;
   const time = document.getElementById('t-time').value;
   if (!time) return showToast('⚠️', 'Hora requerida', 'Seleccioná una hora primero');
@@ -9286,7 +9286,7 @@ async function selectFirstAvailableBarber() {
     const sel = document.getElementById('t-barber-select');
     sel.value = String(best.id);
     onTurnoBarberChange();
-    showToast('⚡', 'Barbero asignado', `${best.name} — menos turnos hoy`);
+    showToast('⚡', 'Profesional asignado', `${best.name} — menos turnos hoy`);
   } catch(e) {
     showToast('❌', 'Error', e.message);
   }
@@ -9446,7 +9446,7 @@ async function _createAppointment() {
   const price = document.getElementById('t-price').value;
   const date = document.getElementById('t-date').value || agendaDate;
   const time = document.getElementById('t-time').value;
-  // Barbero: preferir select si está visible, sino hidden input
+  // Profesional: preferir select si está visible, sino hidden input
   const barberSel = document.getElementById('t-barber-select');
   const barberId  = barberSel?.value || null;
   const barber    = barberId
@@ -10088,7 +10088,7 @@ function renderClosedDays(days) {
   }
   list.innerHTML = rows.map(({ d, ids }) => {
     const label = new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    const who = ids ? `<span class="bd-who">${escHtml(ids.map(bdName).join(', '))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda la barbería</span>' : '');
+    const who = ids ? `<span class="bd-who">${escHtml(ids.map(bdName).join(', '))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda el negocio</span>' : '');
     const del = ids ? `removeBarberClosed('${d}')` : `removeClosedDay('${d}')`;
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:rgba(255,67,67,.06);border:1px solid rgba(255,67,67,.15);border-radius:9px">
       <span style="font-size:13px;font-weight:600;color:rgba(255,255,255,.75)">${label}${who}</span>
@@ -10097,12 +10097,12 @@ function renderClosedDays(days) {
   }).join('');
 }
 
-// ── Días libres y horarios especiales de barberos puntuales ──
-let _bdBarbers = [];       // barberos del local [{ id, name }]
+// ── Días libres y horarios especiales de profesionales puntuales ──
+let _bdBarbers = [];       // profesionales del local [{ id, name }]
 let _barberClosed = {};    // { fecha: [ids] }
 let _barberSpecial = {};   // { fecha: { id: [{ start, end }] } }
 const _bdScope = { cd: { all: true, ids: [] }, sp: { all: true, ids: [] } };
-const bdName = (id) => (_bdBarbers.find(b => String(b.id) === String(id)) || {}).name || 'Barbero';
+const bdName = (id) => (_bdBarbers.find(b => String(b.id) === String(id)) || {}).name || 'Profesional';
 
 async function loadBarberDays(settings) {
   _barberClosed = settings.barber_closed_days || {};
@@ -10117,10 +10117,10 @@ function renderBdScope(key) {
   if (!_bdBarbers.length) { el.innerHTML = ''; return; }
   const st = _bdScope[key];
   el.innerHTML = `<div class="bd-scope-modes">
-      <button type="button" class="${st.all ? 'on' : ''}" onclick="bdSetAll('${key}', true)">Toda la barbería</button>
-      <button type="button" class="${st.all ? '' : 'on'}" onclick="bdSetAll('${key}', false)">Barberos específicos</button>
+      <button type="button" class="${st.all ? 'on' : ''}" onclick="bdSetAll('${key}', true)">Toda el negocio</button>
+      <button type="button" class="${st.all ? '' : 'on'}" onclick="bdSetAll('${key}', false)">Profesionales específicos</button>
     </div>` + (st.all ? '' : `<div class="bd-chips">${_bdBarbers.map(b =>
-      `<button type="button" class="bd-chip ${st.ids.includes(String(b.id)) ? 'on' : ''}" onclick="bdToggle('${key}', '${b.id}')">${escHtml(b.name || 'Barbero')}</button>`).join('')}</div>`);
+      `<button type="button" class="bd-chip ${st.ids.includes(String(b.id)) ? 'on' : ''}" onclick="bdToggle('${key}', '${b.id}')">${escHtml(b.name || 'Profesional')}</button>`).join('')}</div>`);
 }
 function bdSetAll(key, all) { _bdScope[key].all = all; renderBdScope(key); if (key === 'sp' && _spEditingDate) spPickDate(_spEditingDate); }
 function bdToggle(key, id) {
@@ -10134,7 +10134,7 @@ async function bdPersist(okMsg) {
   renderClosedDays(_closedDays); renderSpecialHours(_specialHours);
   showToast('✅', okMsg, '');
 }
-// Turnos que esos barberos ya tienen esa fecha (no se cancelan solos: avisamos para que el local los reacomode)
+// Turnos que esos profesionales ya tienen esa fecha (no se cancelan solos: avisamos para que el local los reacomode)
 async function bdWarnBooked(date, ids) {
   try {
     const appts = await api('GET', `/appointments?date=${date}`);
@@ -10156,7 +10156,7 @@ function addClosedDay() {
   if (date < today) { showToast('⚠️','Fecha pasada','Elegí una fecha futura'); return; }
   if (_bdBarbers.length && !_bdScope.cd.all) {
     const ids = _bdScope.cd.ids;
-    if (!ids.length) { showToast('⚠️', 'Elegí los barberos', 'Marcá quién no trabaja ese día'); return; }
+    if (!ids.length) { showToast('⚠️', 'Elegí los profesionales', 'Marcá quién no trabaja ese día'); return; }
     _barberClosed[date] = [...new Set([...(_barberClosed[date] || []).map(String), ...ids])].map(Number);
     input.value = '';
     bdPersist('Día libre guardado').then(() => bdWarnBooked(date, ids)).catch(e => showToast('❌', 'Error al guardar', e.message));
@@ -10207,7 +10207,7 @@ function renderSpecialHours(obj) {
     return;
   }
   list.innerHTML = rows.map(({ d, id, ranges }) => {
-    const who = id ? `<span class="bd-who">${escHtml(bdName(id))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda la barbería</span>' : '');
+    const who = id ? `<span class="bd-who">${escHtml(bdName(id))}</span>` : (_bdBarbers.length ? '<span class="bd-who all">Toda el negocio</span>' : '');
     const edit = id ? `spEditBarber('${d}','${id}')` : `spEdit('${d}')`;
     const del = id ? `spDeleteBarber('${d}','${id}')` : `spDelete('${d}')`;
     return `<div class="sp-item">
@@ -10246,7 +10246,7 @@ function spPickDate(dateArg) {
   document.getElementById('sp-editor-title').textContent = spLabel(date);
   let sub = weeklyOpen ? `Horario normal de ese día: ${spRangesText(weekly.ranges)}` : 'Ese día normalmente está cerrado: con este horario lo abrís solo esta vez.';
   if (own) sub = 'Ya tiene un horario especial. Cambialo y guardá.';
-  if (forBarbers) sub += ' Se aplica solo a los barberos marcados arriba; el resto atiende con su horario de siempre.';
+  if (forBarbers) sub += ' Se aplica solo a los profesionales marcados arriba; el resto atiende con su horario de siempre.';
   if ((_closedDays || []).includes(date)) sub += ' ⚠️ Esa fecha también está marcada como no laborable: mientras siga en esa lista, no se toman turnos.';
   document.getElementById('sp-editor-sub').textContent = sub;
   document.getElementById('sp-ranges').innerHTML = ranges.map(spRowHtml).join('');
@@ -10286,7 +10286,7 @@ async function spSave() {
   if (sorted.some((r, i) => i > 0 && toM(r.start) < toM(sorted[i - 1].end))) return showToast('⚠️', 'Revisá las franjas', 'Las franjas se superponen');
   if (_bdBarbers.length && !_bdScope.sp.all) {
     const ids = _bdScope.sp.ids;
-    if (!ids.length) return showToast('⚠️', 'Elegí los barberos', 'Marcá a quién le cambia el horario');
+    if (!ids.length) return showToast('⚠️', 'Elegí los profesionales', 'Marcá a quién le cambia el horario');
     _barberSpecial[date] = { ...(_barberSpecial[date] || {}) };
     for (const id of ids) _barberSpecial[date][id] = sorted;
     try { await bdPersist('Horario especial guardado'); spCancel(); } catch (e) { showToast('❌', 'Error al guardar', e.message); }
@@ -10517,7 +10517,7 @@ async function loadSettings() {
     if (eaf) eaf.style.display = showAddr ? 'block' : 'none';
     if (typeof window !== 'undefined') window._homeServiceEnabled = homeService;
 
-    // Eleccion de barbero (solo Staff/Enterprise)
+    // Eleccion de profesional (solo Staff/Enterprise)
     const filoPlanCheck = currentShop?.filo_plan || currentShop?.plan;
     const isStaffPlan = filoPlanCheck === 'staff' || filoPlanCheck === 'enterprise' || filoPlanCheck === 'test';
     const bcWrap = document.getElementById('toggle-barber-choice-wrap');
@@ -10956,7 +10956,7 @@ async function toggleBarberChoice() {
     await api('PUT', '/settings', { allow_barber_choice: enabled });
     if (currentShop) currentShop.allow_barber_choice = enabled;
     renderAnyBonusUI(!!document.getElementById('toggle-any-bonus')?.checked, null);
-    showToast(enabled ? '✂️' : '🔀', enabled ? 'Elección de barbero activada' : 'Elección de barbero desactivada', '');
+    showToast(enabled ? '✂️' : '🔀', enabled ? 'Elección de profesional activada' : 'Elección de profesional desactivada', '');
   } catch(e) { showToast('❌', 'Error', e.message); }
 }
 
@@ -10992,7 +10992,7 @@ const CFG_ITEM_BODY = {
 };
 // Grupos del BranchedMenu
 const CFG_MENU = [
-  { label: 'Mi barbería', items: [
+  { label: 'Mi negocio', items: [
     { id: 'local',       label: 'Datos del local',    icon: '🏪' },
     { id: 'branding',    label: 'Imagen y branding',  icon: '🎨' },
     { id: 'schedule',    label: 'Horarios',           icon: '🕐' },
@@ -11301,7 +11301,7 @@ const WPP_RISK_TERMS = `
     <tr><td>60 a 150</td><td>~30 a 75 turnos por día, o varias sucursales en un número</td><td class="wpp-risk-lvl" style="color:#fde68a">Moderado</td></tr>
     <tr><td>Más de 150, o promociones masivas</td><td>Difusiones a muchos clientes a la vez</td><td class="wpp-risk-lvl" style="color:#fca5a5">Alto</td></tr>
   </table>
-  <p>Hoy, las barberías que usan FILO mandan en promedio entre 20 y 35 mensajes por día (con picos de unos 60). FILO además nunca manda más de 300 por día ni más de 40 a personas que todavía no le escribieron al número.</p>
+  <p>Hoy, los negocios que usan FILO mandan en promedio entre 20 y 35 mensajes por día (con picos de unos 60). FILO además nunca manda más de 300 por día ni más de 40 a personas que todavía no le escribieron al número.</p>
   <h4>4. Otras cosas que suman riesgo</h4>
   <ul>
     <li>Usar un número nuevo o recién activado.</li>
@@ -11341,7 +11341,7 @@ function wppRiskModal() {
       <div role="dialog" aria-modal="true" aria-labelledby="wpp-risk-h" style="background:#0d1f38;border:1px solid rgba(255,255,255,.1);border-radius:16px;width:100%;max-width:540px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;animation:modalIn .18s ease-out">
         <div style="padding:20px 22px 12px;border-bottom:1px solid rgba(255,255,255,.07)">
           <div id="wpp-risk-h" style="font-size:16px;font-weight:700;color:#fff;display:flex;gap:10px;align-items:center"><span class="wpp-risk-icon">i</span>Antes de conectar WhatsApp</div>
-          <div style="font-size:12.5px;color:var(--gray);margin-top:6px;line-height:1.5">Estos son los términos de la conexión por código QR. Con el uso normal de una barbería el riesgo es bajo, pero es importante que los conozcas.</div>
+          <div style="font-size:12.5px;color:var(--gray);margin-top:6px;line-height:1.5">Estos son los términos de la conexión por código QR. Con el uso normal de un negocio el riesgo es bajo, pero es importante que los conozcas.</div>
         </div>
         <div class="wpp-risk-body" style="max-height:none;flex:1;padding:14px 22px;margin:0">${WPP_RISK_TERMS}</div>
         <div style="padding:14px 22px 20px;border-top:1px solid rgba(255,255,255,.07)">
@@ -11543,7 +11543,7 @@ function openModal(id) {
     }
     document.getElementById('t-date').value = agendaDate;
     updateTurnoDateTag();
-    // Cargar barberos (siempre visible si hay barberos cargados)
+    // Cargar profesionales (siempre visible si hay profesionales cargados)
     const barberField = document.getElementById('t-barber-field');
     const barberSel   = document.getElementById('t-barber-select');
     const renderBarberOpts = (list) => {
@@ -11779,13 +11779,13 @@ async function toggleSelfUpload(enabled) {
       currentShop.barber_self_upload_enabled = enabled;
       try { localStorage.setItem('currentShop', JSON.stringify(currentShop)); } catch(_) {}
     }
-    showToast('✅', 'Guardado', enabled ? 'Los barberos ahora pueden subir fotos' : 'Carga por barbero deshabilitada');
+    showToast('✅', 'Guardado', enabled ? 'Los profesionales ahora pueden subir fotos' : 'Carga por profesional deshabilitada');
   } catch (e) {
     showToast('❌', 'Error', e.message);
     document.getElementById('brand-self-upload').checked = !enabled;
   }
 }
-// ─── Modal fotos de barbero (portfolio) ─────────────────────────
+// ─── Modal fotos de profesional (portfolio) ─────────────────────────
 let _bpState = { id: null, name: '', profile: null, works: [] };
 function openBarberPhotosModal(id, name) {
   const b = (window._barbersList || []).find(x => x.id === id);
@@ -12433,7 +12433,7 @@ function openKPalette() {
     el.innerHTML = `
       <div class="kp-backdrop" onclick="closeKPalette()"></div>
       <div class="kp-box">
-        <input id="kp-input" type="text" placeholder="Buscar clientes, barberos, secciones..." autocomplete="off">
+        <input id="kp-input" type="text" placeholder="Buscar clientes, profesionales, secciones..." autocomplete="off">
         <div id="kp-results"></div>
         <div class="kp-hint">↑↓ navegar · Enter abrir · Esc cerrar</div>
       </div>`;
@@ -12474,7 +12474,7 @@ async function buildKPIndex() {
     }));
   } catch(_) {}
   let barbers = (window._barbersList || []).map(b => ({
-    kind: 'barber', label: b.name, sub: 'Barbero', icon: '✂️',
+    kind: 'barber', label: b.name, sub: 'Profesional', icon: '✂️',
     action: () => { showSection('equipo'); }
   }));
   _kpItems = [...sections, ...barbers, ...clients];
@@ -12628,7 +12628,7 @@ function copyReferralLink() {
 function shareReferralWhatsApp() {
   const link = _referralData?.ref_link || '';
   if (!link) return;
-  const msg = encodeURIComponent(`¡Probá FILO! El sistema que gestiona mi barbería automáticamente. Registrate gratis con mi link: ${link}`);
+  const msg = encodeURIComponent(`¡Probá FILO! El sistema que gestiona mi negocio automáticamente. Registrate gratis con mi link: ${link}`);
   window.open(`https://wa.me/?text=${msg}`, '_blank');
 }
 
@@ -12786,7 +12786,7 @@ async function openRecurringModal() {
   bSel.innerHTML = '<option value="">-- Sin asignar --</option>'
     + _rfBarbers.map(b => `<option value="${b.id}">${escHtml(b.name)}</option>`).join('');
 
-  // Ocultar barbero si no hay
+  // Ocultar profesional si no hay
   document.getElementById('rf-barber-wrap').style.display = _rfBarbers.length ? '' : 'none';
 
   const sSel = document.getElementById('rf-service');
@@ -12958,20 +12958,20 @@ async function loadEquipo() {
     const facturadoMes = stats.reduce((s, b) => s + parseFloat(b.facturado_mes || 0), 0);
     const facturadoMesStr = '$' + facturadoMes.toLocaleString('es-AR');
     statsEl.innerHTML = `
-      <div class="metric-card"><div class="metric-label">BARBEROS ACTIVOS</div><div class="metric-value">${barbers.length}</div></div>
+      <div class="metric-card"><div class="metric-label">PROFESIONALES ACTIVOS</div><div class="metric-value">${barbers.length}</div></div>
       <div class="metric-card"><div class="metric-label">TURNOS HOY (EQUIPO)</div><div class="metric-value">${totalHoy}</div></div>
       <div class="metric-card"><div class="metric-label">FACTURADO MES</div><div class="metric-value" id="equipo-facturado-mes">${isRevenueUnlocked() ? facturadoMesStr : fmtMoneyMasked(facturadoMes)}</div></div>
     `;
-    document.getElementById('equipo-stats').textContent = `${barbers.length} barberos en el equipo`;
+    document.getElementById('equipo-stats').textContent = `${barbers.length} profesionales en el equipo`;
 
     // Mostrar cap del plan
     const capEl = document.getElementById('equipo-cap');
-    if (capEl) capEl.textContent = `${barbers.length} barbero${barbers.length !== 1 ? 's' : ''} en el equipo`;
+    if (capEl) capEl.textContent = `${barbers.length} profesional${barbers.length !== 1 ? 's' : ''} en el equipo`;
 
-    // Lista de barberos
+    // Lista de profesionales
     const el = document.getElementById('equipo-list');
     if (!barbers.length) {
-      el.innerHTML = `<div class="empty-state"><div class="icon">✂️</div><h3>Sin equipo todavía</h3><p>Invitá a tu primer barbero con el botón +</p></div>`;
+      el.innerHTML = `<div class="empty-state"><div class="icon">✂️</div><h3>Sin equipo todavía</h3><p>Invitá a tu primer profesional con el botón +</p></div>`;
       return;
     }
 
@@ -13039,11 +13039,11 @@ function openInviteModal() {
 async function generateInvite() {
   const name = document.getElementById('invite-name').value.trim();
   try {
-    // Starter: verificar límite de 1 barbero
+    // Starter: verificar límite de 1 profesional
     if ((currentShop?.filo_plan || 'staff') === 'starter') {
       const barbers = await api('GET', '/barbers');
       if (barbers.length >= 1) {
-        showToast('❌', 'Plan Starter', 'El plan Starter permite 1 barbero. Actualizá tu plan para agregar más.');
+        showToast('❌', 'Plan Starter', 'El plan Starter permite 1 profesional. Actualizá tu plan para agregar más.');
         return;
       }
     }
@@ -13142,7 +13142,7 @@ async function saveBarberEdit() {
       product_sale_commission_pct: productCommission,
       barber_schedule: hasAnySchedule ? schedule : null
     });
-    showToast('✅', 'Barbero actualizado', '');
+    showToast('✅', 'Profesional actualizado', '');
     closeModal('modal-edit-barber');
     loadEquipo();
   } catch(e) {
@@ -13161,7 +13161,7 @@ async function removeBarber(id, name) {
   }
 }
 
-// ─── LIQUIDACIÓN DE BARBEROS ───
+// ─── LIQUIDACIÓN DE PROFESIONALES ───
 let _settlementBarberId = null;
 let _settlementData = null;
 
@@ -13241,7 +13241,7 @@ async function openSettlementModal(barberId, barberName) {
     const data = await api('GET', `/barbers/${barberId}/pending-settlement`);
     _settlementData = data;
     if (!data.count && !(data.product_sales && data.product_sales.length) && !(data.bonuses && data.bonuses.length)) {
-      document.getElementById('settlement-preview').innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray)">✅ No hay comisiones pendientes para este barbero.</div>';
+      document.getElementById('settlement-preview').innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray)">✅ No hay comisiones pendientes para este profesional.</div>';
       return;
     }
     // Fecha "2026-10-24T00:00:00.000Z" + "12:00:00" → "24/10 12:00"
@@ -13269,7 +13269,7 @@ async function openSettlementModal(barberId, barberName) {
     document.getElementById('settlement-preview').innerHTML = `
       <div style="margin-bottom:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-          <span style="color:rgba(255,255,255,0.6);font-size:13px">Barbero</span>
+          <span style="color:rgba(255,255,255,0.6);font-size:13px">Profesional</span>
           <strong>${escHtml(data.barber.name)}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
@@ -13670,7 +13670,7 @@ function editApptById(id) {
     document.getElementById('edit-a-price').value = a.price || '';
     document.getElementById('edit-a-status').value = a.status || 'pending';
   }
-  // Poblar selector de barbero
+  // Poblar selector de profesional
   const bField = document.getElementById('edit-a-barber-field');
   const bSel   = document.getElementById('edit-a-barber');
   const currentBarberId = (_editApptCache[id] && _editApptCache[id].barber_id) || '';
@@ -14121,7 +14121,7 @@ async function saveEditStoreItem() {
       <div class="cp-chip" onclick="cpAsk(this.textContent)">Agregar turno</div>
       <div class="cp-chip" onclick="cpAsk(this.textContent)">Sistema de puntos</div>
       <div class="cp-chip" onclick="cpAsk(this.textContent)">Conectar WhatsApp</div>
-      <div class="cp-chip" onclick="cpAsk(this.textContent)">Invitar barbero</div>
+      <div class="cp-chip" onclick="cpAsk(this.textContent)">Invitar profesional</div>
       <div class="cp-chip" onclick="cpAsk(this.textContent)">Comisiones split</div>
       <div class="cp-chip" onclick="cpAsk(this.textContent)">Reservas online</div>
     </div>
@@ -14145,15 +14145,15 @@ async function saveEditStoreItem() {
 
   var KB = [
     { keys: ['turno','agendar','nuevo turno','agregar turno','crear turno'],
-      ans: 'Para agregar un turno:\n1. Ir a Agenda en el menu izquierdo\n2. Hacer clic en + Nuevo Turno\n3. Completar cliente, servicio, fecha y hora\n4. Hacer clic en Guardar\n\nEl turno se asigna automaticamente al barbero disponible.' },
+      ans: 'Para agregar un turno:\n1. Ir a Agenda en el menu izquierdo\n2. Hacer clic en + Nuevo Turno\n3. Completar cliente, servicio, fecha y hora\n4. Hacer clic en Guardar\n\nEl turno se asigna automaticamente al profesional disponible.' },
     { keys: ['puntos','sistema de puntos','recompensas','premios','canjear'],
       ans: 'El sistema de puntos funciona asi:\n- Los clientes acumulan puntos al completar servicios\n- La tasa es configurable (por defecto 0.01 por peso)\n- Los puntos se canjean en la tienda por premios\n- FILO envia un WhatsApp con los puntos ganados automaticamente' },
     { keys: ['whatsapp','conectar whatsapp','wpp','qr','emparejamiento'],
       ans: 'Para conectar WhatsApp:\n1. Ir a Configuracion (icono engranaje)\n2. Buscar la seccion WhatsApp\n3. Escanear el QR con tu celular, o usar codigo de emparejamiento\n4. Una vez conectado, FILO envia mensajes automaticos al completar turnos' },
-    { keys: ['barbero','invitar','staff','equipo','codigo de invitacion'],
-      ans: 'Para invitar un barbero:\n1. Ir a Mi Equipo (icono personas)\n2. Hacer clic en + Invitar barbero\n3. Generar el codigo y compartirlo\n4. El barbero accede desde /app?invite=CODIGO\n\nCada barbero tiene su dashboard en /barber con su agenda y estadisticas.' },
+    { keys: ['profesional','invitar','staff','equipo','codigo de invitacion'],
+      ans: 'Para invitar un profesional:\n1. Ir a Mi Equipo (icono personas)\n2. Hacer clic en + Invitar profesional\n3. Generar el codigo y compartirlo\n4. El profesional accede desde /app?invite=CODIGO\n\nCada profesional tiene su dashboard en /barber con su agenda y estadisticas.' },
     { keys: ['comision','comisiones','split','porcentaje'],
-      ans: 'El sistema de comisiones (Split):\n- Activarlo desde Mi Equipo, toggle Split automatico\n- Cada barbero tiene su porcentaje configurable (default 50%)\n- Al completar un turno se calcula la comision automaticamente\n- El barbero ve su comision en su dashboard personal' },
+      ans: 'El sistema de comisiones (Split):\n- Activarlo desde Mi Equipo, toggle Split automatico\n- Cada profesional tiene su porcentaje configurable (default 50%)\n- Al completar un turno se calcula la comision automaticamente\n- El profesional ve su comision en su dashboard personal' },
     { keys: ['servicio','servicios','precio','duracion'],
       ans: 'Para gestionar servicios:\n1. Ir a Configuracion, seccion Servicios\n2. Agregar servicio con nombre, precio, costo y duracion\n3. La duracion calcula el horario de fin del turno\n4. Los servicios activos aparecen al crear un turno' },
     { keys: ['cliente','clientes','nuevo cliente'],
@@ -14163,7 +14163,7 @@ async function saveEditStoreItem() {
     { keys: ['tienda','store','item','agregar premio'],
       ans: 'La tienda de premios:\n- Los clientes acceden desde /tienda/tu-slug\n- Agrega premios con nombre y costo en puntos\n- Los premios se canjean al hacer una reserva\n- Incentiva a los clientes a volver' },
     { keys: ['dashboard','estadisticas','stats','metricas','ingresos','facturado'],
-      ans: 'El Dashboard muestra:\n- Turnos del dia: total, completados y pendientes\n- Facturado hoy e ingresos del mes\n- MRR: ingresos recurrentes por membresias\n- Comisiones del equipo por barbero\nSe actualiza en tiempo real.' },
+      ans: 'El Dashboard muestra:\n- Turnos del dia: total, completados y pendientes\n- Facturado hoy e ingresos del mes\n- MRR: ingresos recurrentes por membresias\n- Comisiones del equipo por profesional\nSe actualiza en tiempo real.' },
     { keys: ['configuracion','settings','cuenta','nombre'],
       ans: 'En Configuracion puedes:\n- Cambiar nombre, telefono, ciudad y direccion\n- Configurar mensajes automaticos de WhatsApp\n- Gestionar servicios\n- Ver tu link de reservas\n- Activar el split de comisiones' },
   ];
@@ -14242,7 +14242,7 @@ async function saveEditStoreItem() {
       if (match) {
         cpAddMsg('bot', match.ans);
       } else {
-        cpAddMsg('bot', 'No pude conectarme con la IA ahora. Podés probar de nuevo o preguntarme sobre:\n- Turnos y agenda\n- Puntos y premios\n- WhatsApp\n- Barberos y comisiones\n- Configuración y reservas');
+        cpAddMsg('bot', 'No pude conectarme con la IA ahora. Podés probar de nuevo o preguntarme sobre:\n- Turnos y agenda\n- Puntos y premios\n- WhatsApp\n- Profesionales y comisiones\n- Configuración y reservas');
       }
     }
   }
@@ -14845,7 +14845,7 @@ function renderCashSummary(c) {
       it('🛒', `Ventas <b>${fmt(ventas)}</b>`, 'Ventas de productos del día') +
       (extra - ventas > 0.009 ? it('➕', `Otros ingresos <b>${fmt(extra - ventas)}</b>`, 'Cobros de fiado e ingresos cargados a mano') : '') +
       it('🎁', `Propinas <b>${fmt(c.tips_total)}</b>`) +
-      it('📋', `Egresos totales <b>${fmt(c.expenses_total)}</b>`, 'Todo lo que salió de la caja: gastos, compras y liquidaciones a barberos');
+      it('📋', `Egresos totales <b>${fmt(c.expenses_total)}</b>`, 'Todo lo que salió de la caja: gastos, compras y liquidaciones a profesionales');
   }
   if (netoSub) {
     const extraStr = parseFloat(c.extra_income||0) > 0 ? ` + ${fmt(c.extra_income)} extras` : '';
@@ -14859,7 +14859,7 @@ function renderCashSummary(c) {
     <div class="stat-card"><div class="stat-label">💵 SERVICIOS</div><div class="stat-value" style="font-size:22px">${fmt(c.revenue_total)}</div></div>
     ${parseFloat(c.extra_income||0)>0?`<div class="stat-card"><div class="stat-label">➕ INGRESOS EXTRAS</div><div class="stat-value" style="font-size:22px;color:#4CAF50">${fmt(c.extra_income)}</div></div>`:''}
     <div class="stat-card"><div class="stat-label">💰 NETO</div><div class="stat-value" style="font-size:22px;color:${parseFloat(c.net_total||0)>=0?'var(--yellow)':'#FF4343'}">${fmt(c.net_total)}</div></div>
-    <div class="stat-card" title="Todo lo que salió de la caja: gastos, compras y liquidaciones a barberos"><div class="stat-label">📋 EGRESOS</div><div class="stat-value" style="font-size:22px;color:#FF4343">${fmt(c.expenses_total)}</div></div>
+    <div class="stat-card" title="Todo lo que salió de la caja: gastos, compras y liquidaciones a profesionales"><div class="stat-label">📋 EGRESOS</div><div class="stat-value" style="font-size:22px;color:#FF4343">${fmt(c.expenses_total)}</div></div>
     <div class="stat-card"><div class="stat-label">🎁 PROPINAS</div><div class="stat-value" style="font-size:22px;color:#4CAF50">${fmt(c.tips_total)}</div></div>
     <div class="stat-card"><div class="stat-label">✂️ CORTES</div><div class="stat-value" style="font-size:22px">${c.cuts_count}</div></div>
   `;
@@ -14902,11 +14902,11 @@ function renderCashSummary(c) {
   const catLabel = {
     insumos:'🧴 Insumos', alquiler:'🏠 Alquiler', servicios:'⚡ Servicios',
     salarios:'👤 Salarios', otros:'📦 Otros',
-    comisiones:'🤝 Comisiones barberos', ventas:'🛒 Venta producto'
+    comisiones:'🤝 Comisiones profesionales', ventas:'🛒 Venta producto'
   };
   const srcLabel = {
     manual:'Manual', stock_compra:'Compra insumo', product_sale:'Venta producto',
-    debt_payment:'Cobro fiado', barber_settlement:'Liquidación barbero'
+    debt_payment:'Cobro fiado', barber_settlement:'Liquidación profesional'
   };
   if (expBadge) expBadge.textContent = parseFloat(c.expenses_total||0) > 0 ? `-${fmt(c.expenses_total)}` : '';
   if (expList) {
@@ -15088,7 +15088,7 @@ function renderCajaDayDetail(data, editable) {
   const exps  = data.expenses || [];
   const pmLabel = { cash:'💵 Efectivo', debit:'💳 Débito', credit:'💳 Crédito', transfer:'📲 Transf.', debt:'🤝 Fiado', membership:'🎫 Membresía' };
   const catLabel = { insumos:'🧴 Insumos', alquiler:'🏠 Alquiler', servicios:'⚡ Servicios', salarios:'👤 Salarios', otros:'📦 Otros', comisiones:'🤝 Comisiones', ventas:'🛒 Ventas' };
-  const srcLabel = { debt_payment:'Cobro fiado', product_sale:'Venta producto', barber_settlement:'Liquidación barbero', stock_compra:'Compra insumo', manual:'Manual' };
+  const srcLabel = { debt_payment:'Cobro fiado', product_sale:'Venta producto', barber_settlement:'Liquidación profesional', stock_compra:'Compra insumo', manual:'Manual' };
 
   // ── Resumen header ──
   let html = `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:18px">
@@ -15320,7 +15320,7 @@ function renderMethodDetail(el, data) {
   // Versión completa: ingresos y egresos de la cuenta, en orden del día, con el total al pie
   if (Array.isArray(data.movements)) {
     const icon = { appointment:'✂️', sena:'💰', product_sale:'🛒', debt_payment:'💳', tip:'🪙', expense:'📤' };
-    const srcLabel = { manual:'Gasto manual', stock_compra:'Compra de insumos', barber_settlement:'Liquidación a barbero' };
+    const srcLabel = { manual:'Gasto manual', stock_compra:'Compra de insumos', barber_settlement:'Liquidación a profesional' };
     data.movements.forEach(m => {
       const out = m.sign < 0;
       const color = out ? '#FF4343' : '#4CAF50';
@@ -15530,7 +15530,7 @@ function renderEntBranches(branches) {
         </div>
       </div>
       <div class="ent-branch-stat" style="margin-top:10px">
-        ✂️ <b>${b.barber_count}</b> barberos · 👥 <b>${b.client_count}</b> clientes
+        ✂️ <b>${b.barber_count}</b> profesionales · 👥 <b>${b.client_count}</b> clientes
       </div>
       ${b.pending_today > 0 ? `<div class="ent-branch-stat" style="color:#FF9800">⏳ ${b.pending_today} turno${b.pending_today>1?'s':''} pendiente${b.pending_today>1?'s':''} hoy</div>` : ''}
       ${b.next_appt ? `<div class="ent-branch-stat">Próximo: <b>${b.next_appt.substring(0,5)}</b></div>` : ''}
@@ -15603,7 +15603,7 @@ function openBranchDetail(encoded) {
         ['GANANCIA NETA', fmtMoneyMasked(profit),             profit>=0?'var(--yellow)':'#FF4343'],
         ['CLIENTES TOTAL',b.client_count,         '#4CAF50'],
         ['CLIENTES NUEVOS',b.new_clients_month,   '#4CAF50'],
-        ['BARBEROS',      b.barber_count,          '#fff'],
+        ['PROFESIONALES',      b.barber_count,          '#fff'],
       ].map(([lbl,val,color]) => `
         <div style="background:rgba(255,255,255,.04);border-radius:10px;padding:12px">
           <div style="font-size:9px;color:var(--gray);letter-spacing:.8px;margin-bottom:4px">${lbl}</div>
@@ -15895,8 +15895,8 @@ function renderBranchCajaSummary(c) {
   }
 
   // Gastos
-  const catLabel = { insumos:'🧴 Insumos', alquiler:'🏠 Alquiler', servicios:'⚡ Servicios', salarios:'👤 Salarios', otros:'📦 Otros', comisiones:'🤝 Comisiones barberos', ventas:'🛒 Venta producto' };
-  const srcLabel = { manual:'Manual', stock_compra:'Compra insumo', product_sale:'Venta producto', debt_payment:'Cobro fiado', barber_settlement:'Liquidación barbero' };
+  const catLabel = { insumos:'🧴 Insumos', alquiler:'🏠 Alquiler', servicios:'⚡ Servicios', salarios:'👤 Salarios', otros:'📦 Otros', comisiones:'🤝 Comisiones profesionales', ventas:'🛒 Venta producto' };
+  const srcLabel = { manual:'Manual', stock_compra:'Compra insumo', product_sale:'Venta producto', debt_payment:'Cobro fiado', barber_settlement:'Liquidación profesional' };
   const expBadge = document.getElementById('ent-caja-expenses-badge');
   const expList  = document.getElementById('ent-caja-expenses-list');
   if (expBadge) expBadge.textContent = parseFloat(c.expenses_total||0) > 0 ? `-${fmt(c.expenses_total)}` : '';
@@ -16258,7 +16258,7 @@ function generatePDF(data, month) {
     footer { margin-top: 30px; font-size: 11px; color: #999; border-top: 1px solid #ddd; padding-top: 10px; }
   </style></head><body>
   <h1>💈 FILO CRM — Resumen de ${monthName}</h1>
-  <p style="color:#666">Barbería: <strong>${currentShop?.name || ''}</strong></p>
+  <p style="color:#666">Negocio: <strong>${currentShop?.name || ''}</strong></p>
 
   <h2>📊 Resumen general</h2>
   <div class="grid">
@@ -16663,7 +16663,7 @@ async function confirmarVentaProducto() {
       client_name: cli,
       ...(barberId ? { barber_id: barberId, barber_commission_pct: commissionPct } : {})
     });
-    showToast('✅', 'Venta registrada', barberId ? 'Comisión asignada al barbero' : 'Stock actualizado');
+    showToast('✅', 'Venta registrada', barberId ? 'Comisión asignada al profesional' : 'Stock actualizado');
     closeModal('modal-venta-producto');
     await loadProductos();
     if (document.getElementById('sec-dashboard')?.classList.contains('active')) loadDashboard();
@@ -16836,12 +16836,12 @@ async function bcmSave(id) {
           <span class="pw2-pop">MÁS POPULAR</span>
           <span class="pw2-n">STAFF</span>
           <span class="pw2-price">$80.000 <small>/ mes</small></span>
-          <span class="pw2-f">Barberos ilimitados</span><span class="pw2-f">Comisiones por empleado</span><span class="pw2-f">Panel para cada barbero</span>
+          <span class="pw2-f">Profesionales ilimitados</span><span class="pw2-f">Comisiones por empleado</span><span class="pw2-f">Panel para cada profesional</span>
         </button>
         <button type="button" class="pw2-card" data-plan="enterprise" onclick="selectQRPlan('enterprise',this)">
           <span class="pw2-n">ENTERPRISE</span>
           <span class="pw2-price">$130.000 <small>/ mes</small></span>
-          <span class="pw2-f">Varias barberías</span><span class="pw2-f">Dashboard centralizado</span><span class="pw2-f">Soporte prioritario</span>
+          <span class="pw2-f">Varias negocios</span><span class="pw2-f">Dashboard centralizado</span><span class="pw2-f">Soporte prioritario</span>
         </button>
       </div>
       <div class="pw2-dots" id="pw2-dots" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -16896,7 +16896,7 @@ async function bcmSave(id) {
   <div class="qr-card pw2-success" id="qr-step-success" style="display:none">
     <div class="pw2-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#00C875" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
     <div class="qr-title">¡Listo! Tu plan está activo</div>
-    <div style="font-size:14px;color:rgba(255,255,255,.55);margin-top:8px;line-height:1.6">Pago confirmado. En un momento entrás a tu barbería.</div>
+    <div style="font-size:14px;color:rgba(255,255,255,.55);margin-top:8px;line-height:1.6">Pago confirmado. En un momento entrás a tu negocio.</div>
   </div>
 </div>
 
@@ -17081,7 +17081,7 @@ async function bcmSave(id) {
         <input type="text" id="venta-cliente" placeholder="Nombre del cliente">
       </div>
       <div class="form-field" id="venta-barber-field" style="display:none;margin-bottom:0">
-        <label>Barbero (comisión)</label>
+        <label>Profesional (comisión)</label>
         <select id="venta-barber" onchange="onVentaBarberChange()">
           <option value="">— Sin asignar —</option>
         </select>
@@ -17148,7 +17148,7 @@ async function bcmSave(id) {
     <div style="text-align:center;margin-bottom:28px">
       <div style="font-size:48px;margin-bottom:12px">🏢</div>
       <div style="font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;letter-spacing:1px;color:#fff;margin-bottom:8px">¡Bienvenido a FILO Enterprise!</div>
-      <div style="font-size:14px;color:rgba(255,255,255,0.55);line-height:1.55">Tu barbería se convierte en la <strong style="color:#FFD100">Sede Principal</strong> de tu red.<br>Configurala antes de continuar.</div>
+      <div style="font-size:14px;color:rgba(255,255,255,0.55);line-height:1.55">Tu negocio se convierte en la <strong style="color:#FFD100">Sede Principal</strong> de tu red.<br>Configurala antes de continuar.</div>
     </div>
 
     <!-- Beneficios rápidos -->
@@ -17166,7 +17166,7 @@ async function bcmSave(id) {
       <div style="background:rgba(255,209,0,0.06);border:1px solid rgba(255,209,0,0.15);border-radius:10px;padding:12px 14px">
         <div style="font-size:18px;margin-bottom:4px">👥</div>
         <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:2px">Equipo sin límite</div>
-        <div style="font-size:11px;color:rgba(255,255,255,0.45)">Agregá todos los barberos que necesités en cada sede</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.45)">Agregá todos los profesionales que necesités en cada sede</div>
       </div>
       <div style="background:rgba(255,209,0,0.06);border:1px solid rgba(255,209,0,0.15);border-radius:10px;padding:12px 14px">
         <div style="font-size:18px;margin-bottom:4px">💬</div>
@@ -17209,8 +17209,8 @@ async function bcmSave(id) {
     <div id="msplit-form">
       <div style="text-align:center;margin-bottom:20px">
         <div style="font-size:42px;margin-bottom:8px">🏢</div>
-        <div style="font-family:'Oswald',sans-serif;font-size:21px;font-weight:700;letter-spacing:1px;color:#fff;margin-bottom:8px">Creá el acceso de tu barbería</div>
-        <div style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.55">Tu barbería actual pasa a ser una <strong style="color:#FFD100">sede de tu red</strong> con su propio usuario, para que la use tu equipo en el local. <strong style="color:#fff">Se conserva todo: turnos, clientes, caja y equipo.</strong><br>Vos seguís entrando con tu email y contraseña de siempre al panel Enterprise.</div>
+        <div style="font-family:'Oswald',sans-serif;font-size:21px;font-weight:700;letter-spacing:1px;color:#fff;margin-bottom:8px">Creá el acceso de tu negocio</div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.55">Tu negocio actual pasa a ser una <strong style="color:#FFD100">sede de tu red</strong> con su propio usuario, para que la use tu equipo en el local. <strong style="color:#fff">Se conserva todo: turnos, clientes, caja y equipo.</strong><br>Vos seguís entrando con tu email y contraseña de siempre al panel Enterprise.</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px">
         <div>
@@ -17312,7 +17312,7 @@ async function bcmSave(id) {
         return document.querySelector('#sec-dashboard .btn-add[onclick*="modal-turno"]');
       },
       title: '➕ Nuevo turno',
-      body: 'Registrá un turno manual en segundos: elegís barbero, servicio, cliente y horario.',
+      body: 'Registrá un turno manual en segundos: elegís profesional, servicio, cliente y horario.',
       side: 'bottom',
       action: function() { showSection('dashboard'); }
     },
@@ -17321,14 +17321,14 @@ async function bcmSave(id) {
         return document.querySelector('#sec-dashboard .btn-ajustes');
       },
       title: '⚙️ Botón de Configuración',
-      body: 'Desde acá entrás a toda la configuración de tu barbería. Hacé clic en él cuando quieras personalizarlo.',
+      body: 'Desde acá entrás a toda la configuración de tu negocio. Hacé clic en él cuando quieras personalizarlo.',
       side: 'bottom',
       action: function() { showSection('dashboard'); }
     },
     {
       target: function() { return document.querySelector('.cfg-tab-btn[onclick*="general"]'); },
       title: '🏠 General',
-      body: 'Nombre de tu barbería, ciudad y horarios de atención. Lo primero que hay que completar.',
+      body: 'Nombre de tu negocio, ciudad y horarios de atención. Lo primero que hay que completar.',
       side: 'bottom',
       action: function() { showSection('configuracion'); setTimeout(function(){ switchCfgTab('general', document.querySelector('.cfg-tab-btn[onclick*="general"]')); }, 150); }
     },

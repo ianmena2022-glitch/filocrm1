@@ -54,7 +54,7 @@ router.get('/store/public/:slug', async (req, res) => {
       'SELECT id, name, store_name, city FROM shops WHERE booking_slug=$1',
       [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopData = shop.rows[0];
 
     const items = await pool.query(
@@ -141,7 +141,7 @@ router.get('/client/:clientId', auth, async (req, res) => {
 
 // ── CANJES ─────────────────────────────────────────────
 
-// POST /api/points/redeem — canjear puntos (el barbero lo hace por el cliente)
+// POST /api/points/redeem — canjear puntos (el profesional lo hace por el cliente)
 router.post('/redeem', auth, async (req, res) => {
   const { client_id, item_id } = req.body;
   if (!client_id || !item_id) return res.status(400).json({ error: 'Cliente e item requeridos' });
@@ -257,7 +257,7 @@ router.get('/client/phone/:slug/:phone', phoneLookupLimiter, async (req, res) =>
     const shop = await pool.query(
       'SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
 
     // Mismo cliente aunque el número esté guardado con otro formato (+54 9 11 2345-6789, 5411…)
     const { phoneKey, phoneMatchSql } = require('../services/phoneMatch');

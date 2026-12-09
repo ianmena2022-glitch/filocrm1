@@ -78,8 +78,8 @@ if (!REMOTE) {
 }
 
 // ── WhatsApp oficial (Cloud API de Meta) ─────────────────────────────────────
-// Si la barbería conectó su número por la vía oficial, los mensajes salen por Meta (con plantilla
-// cuando hace falta) en vez de por la vinculación con QR. Las demás barberías siguen igual.
+// Si el negocio conectó su número por la vía oficial, los mensajes salen por Meta (con plantilla
+// cuando hace falta) en vez de por la vinculación con QR. Las demás negocios siguen igual.
 // En el servicio aparte de WhatsApp (WPP_IS_WORKER) no se toca: ahí solo corre la vinculación por QR.
 if (process.env.WPP_IS_WORKER !== '1') {
   const official = require('./waOfficialSend');

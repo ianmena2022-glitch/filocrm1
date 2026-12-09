@@ -3,7 +3,7 @@ const pool = require('./pool');
 const DEFAULT_TZ = 'America/Argentina/Buenos_Aires';
 
 // Nombres viejos de zonas argentinas (los manda algún navegador) que Postgres 18 ya no reconoce:
-// una sola barbería con uno así hace fallar consultas que recorren todas (p.ej. recordatorios).
+// una sola negocio con uno así hace fallar consultas que recorren todas (p.ej. recordatorios).
 const LEGACY_AR = ['Buenos_Aires', 'Cordoba', 'Catamarca', 'Jujuy', 'Mendoza'];
 function normalizeTz(tz) {
   if (!tz || typeof tz !== 'string') return null;

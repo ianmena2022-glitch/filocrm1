@@ -479,7 +479,7 @@
       <div class="called-wrap">
         <span class="called-icon">💈</span>
         <div class="called-title">¡Es tu turno!</div>
-        <p class="called-sub">Andá para la barbería ahora.<br>¡Te estamos esperando! ✂️</p>
+        <p class="called-sub">Andá para el negocio ahora.<br>¡Te estamos esperando! ✂️</p>
       </div>
     </div>
 
@@ -678,7 +678,7 @@
         opt.textContent = b.name;
         sel.appendChild(opt);
       });
-      // Mostrar solo si hay más de 1 barbero (si hay solo 1, no tiene sentido elegir)
+      // Mostrar solo si hay más de 1 profesional (si hay solo 1, no tiene sentido elegir)
       if (barbers.length >= 1) field.style.display = 'block';
       // Bonus de puntos por elegir "cualquier profesional" (si el local lo tiene activo)
       fetch(`/api/queue/${slug}/any-bonus`).then(r => r.json()).then(d => {
@@ -770,7 +770,7 @@
         if (ahead === 0)      lblEl.textContent = '¡Sos el siguiente!';
         else if (ahead === 1) lblEl.textContent = '1 persona adelante';
         else                  lblEl.textContent = `${ahead} personas adelante`;
-        // Turnos agendados del barbero que van antes (no son de la fila pero se atienden primero)
+        // Turnos agendados del profesional que van antes (no son de la fila pero se atienden primero)
         const appts = parseInt(data.appointments_ahead) || 0;
         if (appts > 0) lblEl.textContent += ` (incluye ${appts} turno${appts > 1 ? 's' : ''} agendado${appts > 1 ? 's' : ''})`;
       }

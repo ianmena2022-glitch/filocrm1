@@ -217,7 +217,7 @@ router.post('/register-enterprise', async (req, res) => {
   }
 });
 
-// POST /api/auth/register-barber — barbero con código de invitación
+// POST /api/auth/register-barber — profesional con código de invitación
 router.post('/register-barber', async (req, res) => {
   const { name, email, password, invite_code } = req.body;
   if (!name || !email || !password || !invite_code) {
@@ -243,10 +243,10 @@ router.post('/register-barber', async (req, res) => {
     let shop;
     if (exists.rows.length) {
       const existing = exists.rows[0];
-      // Cuenta de ex-barbero huérfano (fue eliminado del equipo, sin parent_shop).
+      // Cuenta de ex-profesional huérfano (fue eliminado del equipo, sin parent_shop).
       // Cubre tanto orphans viejos (is_barber=FALSE) como nuevos (is_barber=TRUE).
       // Re-vincular al mismo shop conservando historia (turnos, comisiones, etc.)
-      // Solo se puede re-vincular una cuenta que ya era de barbero (nunca la de un dueño)
+      // Solo se puede re-vincular una cuenta que ya era de profesional (nunca la de un dueño)
       const isOrphanBarber = existing.parent_shop_id === null && existing.is_barber === true;
       if (!isOrphanBarber) {
         return res.status(400).json({ error: 'Ya existe una cuenta con ese email' });
@@ -257,7 +257,7 @@ router.post('/register-barber', async (req, res) => {
         [name.trim(), hash, inv.shop_id, existing.id]
       );
       shop = reactivated.rows[0];
-      console.log(`[BARBER] ex-barbero ${emailNorm} re-vinculado a shop ${inv.shop_id}`);
+      console.log(`[BARBER] ex-profesional ${emailNorm} re-vinculado a shop ${inv.shop_id}`);
     } else {
       const result = await pool.query(
         `INSERT INTO shops (name, email, password, plan, is_barber, parent_shop_id, email_verified)
@@ -295,15 +295,15 @@ router.post('/login', loginLimiter, async (req, res) => {
       return res.status(403).json({ error: 'email_not_verified', email: shop.email });
     }
 
-    // Barbero huérfano: fue eliminado del equipo. Debe usar un link de invitación nuevo.
+    // Profesional huérfano: fue eliminado del equipo. Debe usar un link de invitación nuevo.
     if (shop.is_barber && !shop.parent_shop_id) {
       return res.status(403).json({
         error: 'orphan_barber',
-        message: 'Fuiste dado de baja del equipo. Pedile al dueño de la barbería un nuevo link de invitación.'
+        message: 'Fuiste dado de baja del equipo. Pedile al dueño del negocio un nuevo link de invitación.'
       });
     }
 
-    // Sucursal desactivada por la cuenta principal (o barbero de esa sucursal)
+    // Sucursal desactivada por la cuenta principal (o profesional de esa sucursal)
     if (shop.is_branch && shop.subscription_status === 'cancelled') {
       return res.status(403).json({ error: 'Esta sucursal fue desactivada. Pedile a la cuenta principal que la vuelva a activar.' });
     }
@@ -643,7 +643,7 @@ router.post('/verify-email', verifyIpLimiter, verifyLimiter, async (req, res) =>
 });
 
 // ── Recuperar contraseña: mail + código = contraseña nueva ──────────────────────
-// Sirve para cualquier cuenta (dueños de todos los planes, sucursales y barberos).
+// Sirve para cualquier cuenta (dueños de todos los planes, sucursales y profesionales).
 // El código (6 dígitos) se guarda hasheado, vence en 15 min, admite 5 intentos y se usa una vez.
 // La respuesta de /forgot-password es siempre la misma, exista o no la cuenta (no revela mails).
 const RESET_TTL_MIN = 15;

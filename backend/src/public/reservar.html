@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Reservar turno — FILO</title>
-<meta name="description" content="Reservá tu turno online en la barbería. Elegí el servicio, el profesional y el horario que más te convenga. Rápido, fácil y sin llamadas.">
+<meta name="description" content="Reservá tu turno online en el negocio. Elegí el servicio, el profesional y el horario que más te convenga. Rápido, fácil y sin llamadas.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://filocrm.com.ar/reservar/">
 
@@ -13,13 +13,13 @@
 <meta property="og:site_name" content="FILO">
 <meta property="og:locale" content="es_AR">
 <meta property="og:title" content="Reservar turno — FILO">
-<meta property="og:description" content="Reservá tu turno online en la barbería. Elegí el servicio, el profesional y el horario. Rápido y sin llamadas.">
+<meta property="og:description" content="Reservá tu turno online en el negocio. Elegí el servicio, el profesional y el horario. Rápido y sin llamadas.">
 <meta property="og:image" content="https://filocrm.com.ar/logo_filo.png">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Reservar turno — FILO">
-<meta name="twitter:description" content="Reservá tu turno online en la barbería. Sin llamadas, sin espera.">
+<meta name="twitter:description" content="Reservá tu turno online en el negocio. Sin llamadas, sin espera.">
 <meta name="twitter:image" content="https://filocrm.com.ar/logo_filo.png">
 
 <link rel="icon" type="image/png" href="/logo_f.png" />
@@ -338,7 +338,7 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
   <div class="header" id="shop-header">
     <div class="header-banner" id="shop-banner"></div>
     <div class="header-logo" id="shop-logo">✂</div>
-    <div class="header-name" id="shop-name">Barbería</div>
+    <div class="header-name" id="shop-name">Negocio</div>
     <div class="header-meta" id="shop-meta"></div>
     <div class="social-links" id="shop-social"></div>
     <div class="review-wrap" id="shop-review"></div>
@@ -355,7 +355,7 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
       <div class="step active" id="step-1"><div class="step-dot">1</div><div class="step-lbl">Servicio</div></div>
       <div class="step" id="step-2"><div class="step-dot">2</div><div class="step-lbl">Fecha</div></div>
       <div class="step" id="step-3"><div class="step-dot">3</div><div class="step-lbl">Hora</div></div>
-      <div class="step" id="step-4" style="display:none"><div class="step-dot">4</div><div class="step-lbl">Barbero</div></div>
+      <div class="step" id="step-4" style="display:none"><div class="step-dot">4</div><div class="step-lbl">Profesional</div></div>
       <div class="step" id="step-5"><div class="step-dot">5</div><div class="step-lbl">Datos</div></div>
     </div>
 
@@ -493,7 +493,7 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
       <button class="btn-back" onclick="goBack(2)">← Volver</button>
     </div>
 
-    <!-- Step 4: Barbero (solo si allow_barber_choice) -->
+    <!-- Step 4: Profesional (solo si allow_barber_choice) -->
     <div id="screen-barber" style="display:none">
       <div class="card">
         <div class="card-title">✂️ ¿Con quién querés atenderte?</div>
@@ -580,13 +580,13 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
         <div style="background:rgba(255,145,0,0.08);border:1px solid rgba(255,145,0,0.2);border-radius:10px;padding:14px;margin-bottom:20px;font-size:13px;color:rgba(255,200,100,.9);text-align:left;line-height:1.5">
           ⏰ <strong>Tenés 60 minutos</strong> para realizar la transferencia.<br>
           Si no se recibe la seña, el turno se cancela automáticamente.<br>
-          El barbero confirmará tu turno una vez verificado el pago.
+          El profesional confirmará tu turno una vez verificado el pago.
         </div>
         <div id="success-detail-sena" style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:16px;line-height:1.6"></div>
         <div id="sena-done-msg" style="display:none;padding:16px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.25);border-radius:12px;text-align:center">
           <div style="font-size:20px;margin-bottom:6px">✅</div>
           <div style="font-size:14px;font-weight:700;color:#4ade80">¡Listo! Tu reserva quedó pendiente</div>
-          <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:6px">El barbero va a confirmar tu turno cuando verifique la transferencia.</div>
+          <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:6px">El profesional va a confirmar tu turno cuando verifique la transferencia.</div>
         </div>
         <div id="sena-extras"></div>
       </div>
@@ -610,7 +610,7 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
         <div class="success-detail" id="success-detail"></div>
         <div id="success-extras"></div>
         <div class="filo-cta">
-          <div class="filo-cta-txt">¿Tenés una barbería o peluquería?</div>
+          <div class="filo-cta-txt">¿Tenés un negocio o peluquería?</div>
           <a href="https://filocrm.com.ar" target="_blank" rel="noopener" class="filo-cta-btn">
             <span>✂</span> Conocé FILO gratis
           </a>
@@ -712,7 +712,7 @@ async function init() {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('app').style.display = 'block';
   } catch (e) {
-    document.getElementById('loading').innerHTML = `<div class="loading">No se encontró la barbería.<br><small>${e.message}</small></div>`;
+    document.getElementById('loading').innerHTML = `<div class="loading">No se encontró el negocio.<br><small>${e.message}</small></div>`;
   }
 }
 
@@ -725,7 +725,7 @@ function loadShopData(data) {
   const step4El = document.getElementById('step-4');
   if (step4El) {
     step4El.style.display = barberFirst() ? 'flex' : 'none';
-    // Con elección de barbero el orden es Servicio → Barbero → Fecha → Hora → Datos
+    // Con elección de profesional el orden es Servicio → Profesional → Fecha → Hora → Datos
     const anchor = document.getElementById(barberFirst() ? 'step-2' : 'step-5');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(step4El, anchor);
   }
@@ -741,7 +741,7 @@ function loadShopData(data) {
       if (/^[0-9]+$/.test(dot.textContent.trim())) dot.textContent = String(i + 1);
     }
   });
-  // Con elección de barbero, después del servicio viene "con quién"; si no, la fecha
+  // Con elección de profesional, después del servicio viene "con quién"; si no, la fecha
   const nextSvcBtn = document.getElementById('btn-next-service');
   if (nextSvcBtn) nextSvcBtn.textContent = barberFirst() ? 'Elegir profesional →' : 'Elegir fecha →';
   if (shopData.home_service) {
@@ -768,7 +768,7 @@ function loadShopData(data) {
   if (shopData.city || shopData.address) {
     document.getElementById('shop-meta').textContent = [shopData.address, shopData.city].filter(Boolean).join(' · ');
   }
-  // Botón "Conocé a nuestro equipo" aparece siempre que haya al menos 1 barbero cargable
+  // Botón "Conocé a nuestro equipo" aparece siempre que haya al menos 1 profesional cargable
   // (lo chequeamos al cargar el equipo; mostramos el botón optimistamente)
   const teamBtn = document.getElementById('team-teaser');
   if (teamBtn) teamBtn.style.display = 'flex';
@@ -799,7 +799,7 @@ function loadShopData(data) {
     "potentialAction": {
       "@type": "ReserveAction",
       "target": `https://filocrm.com.ar/reservar/${slug}`,
-      "result": { "@type": "Reservation", "name": "Turno de barbería" }
+      "result": { "@type": "Reservation", "name": "Turno de negocio" }
     }
   };
   // Limpiar undefined
@@ -817,7 +817,7 @@ function renderReviewButton(links) {
   const el = document.getElementById('shop-review');
   if (!el) return;
   const url = reviewUrl(links);
-  // "Ver mis puntos" lleva a la tienda de puntos de esta barbería (mismo slug que reservas)
+  // "Ver mis puntos" lleva a la tienda de puntos de este negocio (mismo slug que reservas)
   const slug = window.location.pathname.split('/').filter(Boolean).pop();
   const pts = shopData && shopData.points_enabled && slug
     ? `<a class="review-btn points-btn" href="/tienda/${encodeURIComponent(slug)}"><svg class="pts-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg> Ver mis puntos</a>`
@@ -1203,7 +1203,7 @@ function renderCalendar() {
     const dayKey = dayKeys[date.getDay()];
     // Un horario especial en esa fecha la abre aunque ese día de la semana esté cerrado
     const special = shopData?.special_hours && typeof shopData.special_hours === 'object' ? shopData.special_hours : {};
-    // También la abre el horario especial de un barbero (si hay uno elegido, tiene que ser el suyo)
+    // También la abre el horario especial de un profesional (si hay uno elegido, tiene que ser el suyo)
     const barberSpecial = selectedBarber ? Array.isArray(selectedBarber.date_overrides?.[dateStr])
       : (shopData?.barber_special_dates || []).includes(dateStr);
     const hasSpecial = (Array.isArray(special[dateStr]) && special[dateStr].length > 0) || barberSpecial;
@@ -1211,7 +1211,7 @@ function renderCalendar() {
     // Verificar si es día cerrado extraordinario
     const closedDays = shopData?.closed_days ? JSON.parse(shopData.closed_days) : [];
     const isExtraordinaryClosed = closedDays.includes(dateStr);
-    // El barbero elegido no trabaja ese día de la semana
+    // El profesional elegido no trabaja ese día de la semana
     const barberOff = !!(selectedBarber && !isBarberAvailableClient(selectedBarber, dateStr, null));
     const isClosed = isWeeklyClosed || isExtraordinaryClosed || barberOff;
     const disabled = isPast || isClosed;
@@ -1288,7 +1288,7 @@ async function selectTime(time) {
 
 // ── FORM ──
 function goToForm() {
-  // El barbero se elige antes de la fecha: desde la pantalla de barbero se sigue a la fecha
+  // El profesional se elige antes de la fecha: desde la pantalla de profesional se sigue a la fecha
   if (barberFirst() && document.getElementById('screen-barber')?.style.display === 'block') {
     goToDate();
     return;
@@ -1310,7 +1310,7 @@ function goToForm() {
       const items = chainSegments().map(g => { const it = { service_name: g.services.map(x => x.name).join(' + '), category: g.cat.name, color: g.cat.color, time_start: fmt(cur), time_end: fmt(cur + g.duration) }; cur += g.duration; return it; });
       return `<div class="summary-row" style="display:block"><span class="summary-label">Tus turnos, uno después del otro</span>${chainListHtml(items)}<div style="font-size:12px;color:var(--g);margin-top:4px">Cada turno lo atiende un profesional de esa categoría.</div></div>`;
     })() : ''}
-    ${selectedBarber ? `<div class="summary-row"><span class="summary-label">Barbero</span><span class="summary-value">✂️ ${escapeHtmlT(selectedBarber.name)}</span></div>` : ''}
+    ${selectedBarber ? `<div class="summary-row"><span class="summary-label">Profesional</span><span class="summary-value">✂️ ${escapeHtmlT(selectedBarber.name)}</span></div>` : ''}
     <div class="summary-row"><span class="summary-label">Precio</span><span class="summary-value" style="color:var(--y)">${isMemberFlow ? '👑 Membresía' : '$' + parseFloat(selectedService?.price||0).toLocaleString('es-AR')}</span></div>
   `;
 
@@ -1426,7 +1426,7 @@ function showBookingDone(data) {
     return;
   }
   let msg = data.message || '';
-  if (data.redeem) msg += `\n\n🎁 Premio canjeado: ${data.redeem}. ¡Avisale a tu barbero al llegar!`;
+  if (data.redeem) msg += `\n\n🎁 Premio canjeado: ${data.redeem}. ¡Avisale a tu profesional al llegar!`;
   if (data.redeem_failed) msg += '\n\n⚠️ No se pudo canjear el premio: ya no te alcanzan los puntos. Tu turno quedó reservado igual.';
   document.getElementById('success-msg').textContent = msg;
   document.getElementById('success-detail').innerHTML = (Array.isArray(data.chain) && data.chain.length > 1 ? chainListHtml(data.chain) : '') + detail;
@@ -1527,7 +1527,7 @@ async function cancelMyAppointment(token) {
   }
 }
 
-// ── Reagendar: elegir otro día y horario para el mismo servicio (y el mismo barbero) ──
+// ── Reagendar: elegir otro día y horario para el mismo servicio (y el mismo profesional) ──
 let _rsDate = null, _rsTime = null;
 function rsYmd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function startReschedule(token) {
@@ -1604,10 +1604,10 @@ function showScreen(name) {
   });
 }
 
-// ¿El cliente elige primero con quién atenderse? (si el local deja elegir barbero)
+// ¿El cliente elige primero con quién atenderse? (si el local deja elegir profesional)
 function barberFirst() { return !!(shopData?.allow_barber_choice && barbers.length); }
 
-// Los pasos se marcan según el orden en que se ven (con barbero elegible, "Barbero" va segundo)
+// Los pasos se marcan según el orden en que se ven (con profesional elegible, "Profesional" va segundo)
 function setStep(n) {
   const order = Array.from(document.querySelectorAll('.step')).map(el => el.id);
   const pos = order.indexOf('step-' + n);
@@ -1622,17 +1622,17 @@ function setStep(n) {
 function goBack(toStep) {
   // Limpiar estado de los pasos que se están abandonando
   const resetBarber = () => { selectedBarber = null; anyBarberPicked = false; document.getElementById('btn-next-barber') && (document.getElementById('btn-next-barber').disabled = true); };
-  // Con el barbero elegido primero, volver a la hora o a la fecha no lo borra
+  // Con el profesional elegido primero, volver a la hora o a la fecha no lo borra
   if (!barberFirst() && toStep <= 3) resetBarber();
   if (barberFirst() && document.getElementById('screen-barber')?.style.display === 'block') resetBarber();
   if (toStep <= 2) selectedTime = null;
   if (toStep <= 1) { selectedDate = null; if (!barberFirst()) clearServiceSelection(); }
 
-  // Con elección de barbero el flujo es: service(1) > barber(4) > date(2) > time(3) > form(5).
-  // Volver desde la fecha lleva al barbero; desde el barbero, al servicio.
+  // Con elección de profesional el flujo es: service(1) > barber(4) > date(2) > time(3) > form(5).
+  // Volver desde la fecha lleva al profesional; desde el profesional, al servicio.
   // Si no, el flujo es: service(1) > date(2) > time(3) > form(4)
   if (barberFirst()) {
-    // Desde la pantalla de barbero se vuelve al servicio
+    // Desde la pantalla de profesional se vuelve al servicio
     if (document.getElementById('screen-barber')?.style.display === 'block') { showScreen('service'); setStep(1); return; }
     if (toStep === 1 && document.getElementById('screen-date')?.style.display === 'block') { goToBarberPick(); return; }
     // "Primer profesional disponible": al volver a elegir la hora se reasigna
@@ -1686,13 +1686,13 @@ function hideError() {
   document.getElementById('error-banner').style.display = 'none';
 }
 
-// Verifica si un barbero trabaja en la fecha+hora seleccionada
-// b: el barbero (usa su horario semanal y los días libres / horarios especiales que le cargó el dueño)
+// Verifica si un profesional trabaja en la fecha+hora seleccionada
+// b: el profesional (usa su horario semanal y los días libres / horarios especiales que le cargó el dueño)
 function isBarberAvailableClient(b, date, timeStart) {
   const ov = b && b.date_overrides ? b.date_overrides[date] : undefined;
   if (ov === false) return false;
   if (Array.isArray(ov) && ov.length) return !timeStart || ov.some(r => timeStart >= r.start && timeStart < r.end);
-  // Día que el local cierra y solo abre por el horario especial de otros barberos
+  // Día que el local cierra y solo abre por el horario especial de otros profesionales
   if ((shopData?.barber_special_dates || []).includes(date) && !(shopData?.special_hours || {})[date]) {
     try {
       const sc = shopData.schedule ? JSON.parse(shopData.schedule) : null;
@@ -1701,7 +1701,7 @@ function isBarberAvailableClient(b, date, timeStart) {
     } catch (_) {}
   }
   const barberSchedule = b && b.barber_schedule;
-  // Sin horario propio: atiende en el horario del local (aunque otro barbero tenga horario especial ese día)
+  // Sin horario propio: atiende en el horario del local (aunque otro profesional tenga horario especial ese día)
   if (!barberSchedule && timeStart && (shopData?.barber_special_dates || []).includes(date)) {
     try {
       const sp = (shopData?.special_hours || {})[date];
@@ -1730,7 +1730,7 @@ async function renderBarbers() {
   const bonusPct = parseInt(shopData?.any_barber_bonus_pct) || 0;
   if (bonusEl) { bonusEl.textContent = bonusPct ? `+${bonusPct}% puntos 🎁` : ''; bonusEl.style.display = bonusPct ? 'inline-block' : 'none'; }
 
-  // Elegir barbero antes de la fecha: todos elegibles, con los días y horarios en que atiende
+  // Elegir profesional antes de la fecha: todos elegibles, con los días y horarios en que atiende
   if (barberFirst() && !selectedTime) {
     document.getElementById('barber-no-avail')?.remove();
     grid.innerHTML = barbers.map(b => `
@@ -1747,7 +1747,7 @@ async function renderBarbers() {
     return;
   }
 
-  // Obtener barberos ya ocupados en este slot
+  // Obtener profesionales ya ocupados en este slot
   let busyIds = new Set();
   try {
     const activeSlug = currentBranchSlug || slug;
@@ -1794,7 +1794,7 @@ async function renderBarbers() {
       const msg = document.createElement('div');
       msg.id = 'barber-no-avail';
       msg.style = 'text-align:center;color:#f87171;font-size:13px;margin-top:8px;padding:10px;background:rgba(248,113,113,0.08);border-radius:8px';
-      msg.textContent = 'Ningún barbero disponible en ese horario. Elegí otra fecha u hora.';
+      msg.textContent = 'Ningún profesional disponible en ese horario. Elegí otra fecha u hora.';
       grid.after(msg);
     }
   } else {
@@ -1805,7 +1805,7 @@ async function renderBarbers() {
 // true cuando el cliente eligió "Primer profesional disponible" (puede sumar bonus de puntos)
 let anyBarberPicked = false;
 
-// "Lun a vie 10:00–20:00", "Vie 13:00–20:00": cuándo atiende un barbero (vacío si no tiene horario propio)
+// "Lun a vie 10:00–20:00", "Vie 13:00–20:00": cuándo atiende un profesional (vacío si no tiene horario propio)
 function barberDaysText(sched) {
   if (!sched) return '';
   const keys = ['mon','tue','wed','thu','fri','sat','sun'];
@@ -1869,7 +1869,7 @@ async function selectFirstAvailableBarberPublic() {
     const activeSlug = currentBranchSlug || slug;
     const dur = selectedService?.duration_minutes || 30;
 
-    // 1. Barberos ocupados en ese slot exacto
+    // 1. Profesionales ocupados en ese slot exacto
     let busyIds = new Set();
     try {
       const r = await fetch(`${window.location.origin}/api/booking/${activeSlug}/barber-busy?date=${selectedDate}&time=${encodeURIComponent(selectedTime)}&duration=${dur}`);
@@ -1908,7 +1908,7 @@ async function selectFirstAvailableBarberPublic() {
 
 function goBackFromForm() {
   if (barberFirst()) {
-    // El barbero ya se eligió antes: volver a la hora (si fue "primero disponible", se reasigna)
+    // El profesional ya se eligió antes: volver a la hora (si fue "primero disponible", se reasigna)
     if (anyBarberPicked) selectedBarber = null;
     selectedTime = null;
     loadSlots();
@@ -2088,7 +2088,7 @@ async function loadTeam() {
     const list = document.getElementById('team-list');
     const barbers = data.barbers || [];
     if (!barbers.length) {
-      list.innerHTML = '<div class="team-empty">Todavía no hay barberos cargados.</div>';
+      list.innerHTML = '<div class="team-empty">Todavía no hay profesionales cargados.</div>';
       return;
     }
     list.innerHTML = barbers.map((b, idx) => {
@@ -2108,7 +2108,7 @@ async function loadTeam() {
       }
       const gridHtml = photos.length
         ? `<div class="team-work-grid">${photos.map(u => `<div class="team-work-cell" onclick="event.stopPropagation();openLightbox('${u.replace(/'/g,'&#39;')}')"><img src="${u}" loading="lazy" alt=""></div>`).join('')}</div>`
-        : `<div class="team-empty-inline">Este barbero todavía no cargó fotos de sus trabajos.</div>`;
+        : `<div class="team-empty-inline">Este profesional todavía no cargó fotos de sus trabajos.</div>`;
       const subText = photos.length
         ? `${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'} · tocá para ver`
         : 'Sin fotos todavía';

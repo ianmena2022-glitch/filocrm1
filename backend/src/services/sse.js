@@ -57,7 +57,7 @@ function emitWithParent(shopId, parentId, event, payload) {
 
 // Igual que emitWithParent, pero busca solo la cuenta Enterprise del local (si es sucursal).
 // Así la agenda abierta del dueño Enterprise se actualiza cuando cobra o cambia un turno la sucursal
-// o un barbero. El padre se guarda 10 min en memoria para no consultar la base en cada evento.
+// o un profesional. El padre se guarda 10 min en memoria para no consultar la base en cada evento.
 const _parentCache = new Map(); // shopId → { parent, at }
 async function emitShop(shopId, event, payload) {
   emit(shopId, event, payload);

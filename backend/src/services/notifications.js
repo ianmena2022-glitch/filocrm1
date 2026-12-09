@@ -41,7 +41,7 @@ async function create(opts) {
   }
 }
 
-// Crear una misma notificación a varios recipients (ej: dueño + barbero asignado)
+// Crear una misma notificación a varios recipients (ej: dueño + profesional asignado)
 async function createMany(recipients, baseOpts) {
   if (!Array.isArray(recipients) || !recipients.length) return [];
   const out = [];

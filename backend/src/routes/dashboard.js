@@ -68,7 +68,7 @@ router.get('/today', auth, async (req, res) => {
       [shopId]
     );
 
-    // Split de comisiones del dia (barberos) — agrupar por barbero usando su nombre real
+    // Split de comisiones del dia (profesionales) — agrupar por profesional usando su nombre real
     const splitsQ = await pool.query(
       `SELECT
          s.name AS barber_name,

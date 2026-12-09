@@ -4,22 +4,22 @@ const auth   = require('../middleware/auth');
 const { getShopTz, shopDate } = require('../db/shopTz');
 const { normalizeDebtMethod } = require('../services/cashMath');
 
-// Retorna el shopId real (dueño), sea barbero o dueño
+// Retorna el shopId real (dueño), sea profesional o dueño
 function realShopId(req) {
   return req.isBarber && req.parentShopId ? req.parentShopId : req.shopId;
 }
 
-// Auto-asigna el barbero con menos turnos en esa fecha
+// Auto-asigna el profesional con menos turnos en esa fecha
 async function autoAssignBarber(shopId, date) {
   try {
-    // Obtener todos los barberos activos del shop
+    // Obtener todos los profesionales activos del shop
     const barbers = await pool.query(
       `SELECT id FROM shops WHERE parent_shop_id = $1 AND is_barber = TRUE`,
       [shopId]
     );
     if (!barbers.rows.length) return null;
 
-    // Contar turnos de cada barbero en esa fecha
+    // Contar turnos de cada profesional en esa fecha
     const counts = await pool.query(
       `SELECT barber_id, COUNT(*) as total
        FROM appointments
@@ -71,10 +71,10 @@ router.get('/', auth, async (req, res) => {
     let result;
 
     if (req.isBarber) {
-      // Barbero solo ve SUS turnos
+      // Profesional solo ve SUS turnos
       result = await pool.query(
         `SELECT a.*, COALESCE(c.name, a.client_name) AS client_name, c.phone AS client_phone, c.address AS client_address,
-                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el barbero real (el nombre guardado puede estar vacío o viejo)
+                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el profesional real (el nombre guardado puede estar vacío o viejo)
                 EXISTS (SELECT 1 FROM queue_entries q WHERE q.appointment_id = a.id) AS from_queue
          FROM appointments a
          LEFT JOIN clients c ON c.id = a.client_id
@@ -87,7 +87,7 @@ router.get('/', auth, async (req, res) => {
       // Enterprise owner ve sus turnos + los de todas sus sucursales
       result = await pool.query(
         `SELECT a.*, COALESCE(c.name, a.client_name) AS client_name, c.phone AS client_phone, c.address AS client_address,
-                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el barbero real (el nombre guardado puede estar vacío o viejo)
+                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el profesional real (el nombre guardado puede estar vacío o viejo)
                 EXISTS (SELECT 1 FROM queue_entries q WHERE q.appointment_id = a.id) AS from_queue,
                 s.name AS branch_name
          FROM appointments a
@@ -105,7 +105,7 @@ router.get('/', auth, async (req, res) => {
       // Dueño/sucursal ve todos sus turnos
       result = await pool.query(
         `SELECT a.*, COALESCE(c.name, a.client_name) AS client_name, c.phone AS client_phone, c.address AS client_address,
-                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el barbero real (el nombre guardado puede estar vacío o viejo)
+                b.name AS assigned_barber_name, COALESCE(b.name, a.barber_name) AS barber_name,  -- el profesional real (el nombre guardado puede estar vacío o viejo)
                 EXISTS (SELECT 1 FROM queue_entries q WHERE q.appointment_id = a.id) AS from_queue
          FROM appointments a
          LEFT JOIN clients c ON c.id = a.client_id
@@ -140,7 +140,7 @@ router.post('/', auth, async (req, res) => {
     let svcName = service_name || null;
     let svcCost = cost || 0;
     let duration = 30;
-    let svcCommissionPct = null; // comisión custom del servicio (null = usar la del barbero)
+    let svcCommissionPct = null; // comisión custom del servicio (null = usar la del profesional)
     if (service_id) {
       const svc = await pool.query('SELECT * FROM services WHERE id=$1 AND shop_id=$2', [service_id, shopId]);
       if (svc.rows.length) {
@@ -190,18 +190,18 @@ router.post('/', auth, async (req, res) => {
 
     // Resolver barber_id:
     // 1) Si lo manda el frontend explícitamente, usarlo
-    // 2) Si el que crea el turno ES un barbero, asignárselo a sí mismo
-    // 3) Si es el dueño y no especificó, auto-asignar al barbero con menos turnos
+    // 2) Si el que crea el turno ES un profesional, asignárselo a sí mismo
+    // 3) Si es el dueño y no especificó, auto-asignar al profesional con menos turnos
     let assignedBarberId = null;
     if (barber_id !== null && barber_id !== undefined && barber_id !== '') {
       const parsed = parseInt(barber_id);
       if (Number.isNaN(parsed)) return res.status(400).json({ error: 'barber_id inválido' });
-      // Validar que el barbero pertenezca al shop
+      // Validar que el profesional pertenezca al shop
       const bCheck = await pool.query(
         'SELECT 1 FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
         [parsed, shopId]
       );
-      if (!bCheck.rows.length) return res.status(400).json({ error: 'Barbero inválido para este shop' });
+      if (!bCheck.rows.length) return res.status(400).json({ error: 'Profesional inválido para este shop' });
       assignedBarberId = parsed;
     }
 
@@ -215,28 +215,28 @@ router.post('/', auth, async (req, res) => {
 
     console.log(`[APPT] Auto-asignando barber_id=${assignedBarberId} para shop=${shopId} fecha=${date}`);
 
-    // Obtener comision real del barbero asignado (0 si no hay barbero asignado)
-    // Prioridad: comisión custom del servicio > comisión del barbero > 50% default
+    // Obtener comision real del profesional asignado (0 si no hay profesional asignado)
+    // Prioridad: comisión custom del servicio > comisión del profesional > 50% default
     let realCommissionPct = 0;
     if (assignedBarberId) {
       if (svcCommissionPct !== null) {
         realCommissionPct = svcCommissionPct;
         console.log(`[APPT] usando commission_pct custom del servicio: ${svcCommissionPct}%`);
       } else {
-        realCommissionPct = 50; // default si hay barbero pero sin % configurado
+        realCommissionPct = 50; // default si hay profesional pero sin % configurado
         const barberData = await pool.query(
           'SELECT barber_commission_pct FROM shops WHERE id=$1', [assignedBarberId]
         );
         if (barberData.rows.length && barberData.rows[0].barber_commission_pct != null) {
           realCommissionPct = parseInt(barberData.rows[0].barber_commission_pct);
         }
-        console.log(`[APPT] commission_pct del barbero ${assignedBarberId}: ${realCommissionPct}%`);
+        console.log(`[APPT] commission_pct del profesional ${assignedBarberId}: ${realCommissionPct}%`);
       }
     }
 
-    // En alta MANUAL del dueño/barbero se permite overlap: solo rechazamos si
-    // hay otro turno con la MISMA hora exacta de inicio para ese barbero.
-    // La revisión y el alta van juntas bajo un candado por barbero y día: si llegan dos
+    // En alta MANUAL del dueño/profesional se permite overlap: solo rechazamos si
+    // hay otro turno con la MISMA hora exacta de inicio para ese profesional.
+    // La revisión y el alta van juntas bajo un candado por profesional y día: si llegan dos
     // pedidos a la vez (doble clic, PC lenta) el segundo espera y ve el turno del primero.
     const lockClient = await pool.connect();
     let result;
@@ -258,7 +258,7 @@ router.post('/', auth, async (req, res) => {
             await pool.query('UPDATE clients SET points = points + $1 WHERE id=$2 AND shop_id=$3',
               [pointsCost, parseInt(client_id), shopId]).catch(() => {});
           }
-          return res.status(409).json({ error: `El barbero ya tiene un turno a las ${time_start}. Elegí otra hora.` });
+          return res.status(409).json({ error: `El profesional ya tiene un turno a las ${time_start}. Elegí otra hora.` });
         }
       }
       result = await lockClient.query(
@@ -266,7 +266,7 @@ router.post('/', auth, async (req, res) => {
            (shop_id, client_id, client_name, service_id, service_name, price, cost, date,
             time_start, time_end, barber_id, barber_name, commission_pct, notes, redeem_info)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
-                 -- El nombre siempre el del barbero asignado (auto-asignado incluido), no el que mande la pantalla
+                 -- El nombre siempre el del profesional asignado (auto-asignado incluido), no el que mande la pantalla
                  COALESCE((SELECT name FROM shops WHERE id = $11::int), $12),
                  $13,$14,$15)
          RETURNING *`,
@@ -402,7 +402,7 @@ router.put('/:id/status', auth, async (req, res) => {
       ? `(shop_id = $5 OR shop_id IN (SELECT id FROM shops WHERE parent_enterprise_id = $5 AND is_branch = TRUE))`
       : `shop_id = $5`;
 
-    // Barberos solo pueden modificar sus propios turnos
+    // Profesionales solo pueden modificar sus propios turnos
     const barberCondition = req.isBarber ? ` AND barber_id = ${parseInt(req.shopId)}` : '';
 
     // Capturar status PREVIO para detectar transiciones y evitar doble award de puntos.
@@ -419,7 +419,7 @@ router.put('/:id/status', auth, async (req, res) => {
     const prevStatus = prevQ.rows[0].status || null;
     const apptShopId = prevQ.rows[0].shop_id;
 
-    // Un turno ya cobrado no se vuelve a cobrar (p.ej. el barbero lo cobró desde su pantalla y
+    // Un turno ya cobrado no se vuelve a cobrar (p.ej. el profesional lo cobró desde su pantalla y
     // la cajera tenía la agenda sin actualizar). Para corregir un cobro se manda edit_payment.
     const isNewCharge = status === 'completed' && prevStatus !== 'completed';
     if (status === 'completed' && prevStatus === 'completed' && !edit_payment) {
@@ -470,7 +470,7 @@ router.put('/:id/status', auth, async (req, res) => {
       }
     }
 
-    // Un turno sin barbero (p.ej. de la fila, llamado desde la caja) se puede asignar al cobrarlo
+    // Un turno sin profesional (p.ej. de la fila, llamado desde la caja) se puede asignar al cobrarlo
     if (status === 'completed' && !req.isBarber && req.body.barber_id) {
       const bId = parseInt(req.body.barber_id);
       const bQ = await pool.query(
@@ -556,7 +556,7 @@ router.put('/:id/status', auth, async (req, res) => {
     }
 
     // Si el turno venía de la fila virtual, cobrarlo / cancelarlo cierra también al cliente en la fila
-    // (así deja de aparecer "en el sillón" en la pantalla del barbero)
+    // (así deja de aparecer "en el sillón" en la pantalla del profesional)
     if (status === 'completed' || status === 'cancelled' || status === 'noshow') {
       const closeSql = status === 'completed'
         ? `UPDATE queue_entries SET status='served', served_at=COALESCE(served_at, NOW())
@@ -758,7 +758,7 @@ router.put('/:id/status', auth, async (req, res) => {
 
           msg = String(msg).replace(/https?:\/\/\S+/g, '').replace(/[ \t]+\n/g, '\n').trim();
           await wpp.sendText(wppShopId, client.phone, msg, { category: 'thanks',
-            template: { name: 'filo_gracias_visita', params: [shopData.name || 'la barbería', client.name, pointsEarned, client.points] } });
+            template: { name: 'filo_gracias_visita', params: [shopData.name || 'el negocio', client.name, pointsEarned, client.points] } });
         } catch(wppErr) {
           console.error('Error enviando WPP puntos:', wppErr.message);
         }
@@ -779,25 +779,25 @@ router.put('/:id', auth, async (req, res) => {
   const { client_name, time_start, time_end, price, status } = req.body;
   const shopId = realShopId(req);
 
-  // Barberos no pueden reasignar turno a otro barbero: ignoramos el campo si viene
+  // Profesionales no pueden reasignar turno a otro profesional: ignoramos el campo si viene
   const hasBarberField = !req.isBarber && Object.prototype.hasOwnProperty.call(req.body, 'barber_id');
   const newBarberId = hasBarberField
     ? (req.body.barber_id === null || req.body.barber_id === '' ? null : parseInt(req.body.barber_id))
     : undefined;
 
-  // Barberos solo pueden editar sus propios turnos
+  // Profesionales solo pueden editar sus propios turnos
   const barberCondition = req.isBarber ? ` AND barber_id = ${parseInt(req.shopId)}` : '';
 
   try {
-    // Al reasignar barbero, validar que pertenezca al shop y permitir overlap
-    // (solo rechazamos si otro turno del mismo barbero empieza EXACTAMENTE a la misma hora).
+    // Al reasignar profesional, validar que pertenezca al shop y permitir overlap
+    // (solo rechazamos si otro turno del mismo profesional empieza EXACTAMENTE a la misma hora).
     if (hasBarberField && newBarberId) {
       if (Number.isNaN(newBarberId)) return res.status(400).json({ error: 'barber_id inválido' });
       const bCheck = await pool.query(
         'SELECT 1 FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
         [newBarberId, shopId]
       );
-      if (!bCheck.rows.length) return res.status(400).json({ error: 'Barbero inválido para este shop' });
+      if (!bCheck.rows.length) return res.status(400).json({ error: 'Profesional inválido para este shop' });
       const curr = await pool.query('SELECT date, time_start FROM appointments WHERE id=$1 AND shop_id=$2', [req.params.id, shopId]);
       if (!curr.rows.length) return res.status(404).json({ error: 'Turno no encontrado' });
       const d  = curr.rows[0].date;
@@ -810,11 +810,11 @@ router.put('/:id', auth, async (req, res) => {
         [shopId, newBarberId, d, req.params.id, ts]
       );
       if (conflict.rows.length) {
-        return res.status(409).json({ error: `El barbero ya tiene un turno a las ${ts}. Elegí otra hora.` });
+        return res.status(409).json({ error: `El profesional ya tiene un turno a las ${ts}. Elegí otra hora.` });
       }
     }
 
-    // Recalcular commission_pct si cambia el barbero (respeta comisión custom del servicio)
+    // Recalcular commission_pct si cambia el profesional (respeta comisión custom del servicio)
     let newCommissionPct = null;
     if (hasBarberField) {
       const curr = await pool.query('SELECT service_id FROM appointments WHERE id=$1 AND shop_id=$2', [req.params.id, shopId]);
@@ -841,7 +841,7 @@ router.put('/:id', auth, async (req, res) => {
       ? await pool.query('SELECT price, commission_settled FROM appointments WHERE id=$1 AND shop_id=$2', [req.params.id, shopId])
       : { rows: [] };
     const priceBefore = priceBeforeQ.rows.length ? parseFloat(priceBeforeQ.rows[0].price || 0) : null;
-    // Con la comisión ya pagada al barbero, cambiar el precio (o el barbero) dejaría la liquidación mal
+    // Con la comisión ya pagada al profesional, cambiar el precio (o el profesional) dejaría la liquidación mal
     const settledQ = (price !== undefined || hasBarberField)
       ? await pool.query('SELECT price, barber_id, commission_settled FROM appointments WHERE id=$1 AND shop_id=$2', [req.params.id, shopId])
       : { rows: [] };
@@ -850,7 +850,7 @@ router.put('/:id', auth, async (req, res) => {
       const priceChanges  = price !== undefined && Math.abs(parseFloat(price) - parseFloat(settled.price || 0)) > 0.005;
       const barberChanges = hasBarberField && (newBarberId || null) !== (settled.barber_id || null);
       if (priceChanges || barberChanges) {
-        return res.status(409).json({ error: 'La comisión de este turno ya se liquidó al barbero: no se puede cambiar el precio ni el barbero.' });
+        return res.status(409).json({ error: 'La comisión de este turno ya se liquidó al profesional: no se puede cambiar el precio ni el profesional.' });
       }
     }
 
@@ -862,7 +862,7 @@ router.put('/:id', auth, async (req, res) => {
          price          = COALESCE($4, price),
          status         = COALESCE($5, status),
          barber_id      = CASE WHEN $8::boolean THEN $9::int ELSE barber_id END,
-         -- Al cambiar el barbero, cambia también el nombre (antes quedaba el del barbero anterior)
+         -- Al cambiar el profesional, cambia también el nombre (antes quedaba el del profesional anterior)
          barber_name    = CASE WHEN $8::boolean THEN (SELECT name FROM shops WHERE id = $9::int) ELSE barber_name END,
          commission_pct = CASE WHEN $8::boolean THEN $10::int ELSE commission_pct END
        WHERE id=$6 AND shop_id=$7${barberCondition} RETURNING *`,
@@ -1022,7 +1022,7 @@ router.delete('/:id', auth, async (req, res) => {
       ? `(shop_id = $2 OR shop_id IN (SELECT id FROM shops WHERE parent_enterprise_id = $2 AND is_branch = TRUE))`
       : `shop_id = $2`;
 
-    // Barberos solo pueden borrar sus propios turnos
+    // Profesionales solo pueden borrar sus propios turnos
     const barberCondition = req.isBarber ? ` AND barber_id = ${parseInt(req.shopId)}` : '';
 
     // Capturar datos del turno ANTES del delete para hacer rollback de puntos/stats y redemption.
@@ -1038,7 +1038,7 @@ router.delete('/:id', auth, async (req, res) => {
     if (!apptQ.rows.length) return res.status(404).json({ error: 'Turno no encontrado' });
     const apptBefore = apptQ.rows[0];
     if (apptBefore.commission_settled) {
-      return res.status(409).json({ error: 'La comisión de este turno ya se liquidó al barbero: no se puede borrar.' });
+      return res.status(409).json({ error: 'La comisión de este turno ya se liquidó al profesional: no se puede borrar.' });
     }
     // La deuda pendiente de un fiado borrado deja de existir
     await pool.query('DELETE FROM client_debts WHERE appointment_id=$1 AND paid=FALSE', [apptBefore.id]).catch(() => {});

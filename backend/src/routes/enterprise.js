@@ -8,7 +8,7 @@ const { paidPriceSql, methodTotalsForDay, dayCommissions, computeNet, methodMove
 
 // Solo enterprise owners pueden acceder
 // Verifica JWT primero; si el flag no está en el token (cuenta creada antes del fix),
-// hace fallback a DB chequeando filo_plan='enterprise' y no es branch ni barbero
+// hace fallback a DB chequeando filo_plan='enterprise' y no es branch ni profesional
 async function enterpriseOnly(req, res, next) {
   if (req.isEnterpriseOwner) return next();
   try {
@@ -413,7 +413,7 @@ router.get('/stats', auth, enterpriseOnly, async (req, res) => {
       // Suma de la ganancia neta de cada sucursal (igual que su caja)
       profit_month:      sum('profit_month'),
     };
-    // Ticket promedio (precio promedio de los cortes, como en cada barbería), ponderado por cortes
+    // Ticket promedio (precio promedio de los cortes, como en cada negocio), ponderado por cortes
     totals.avg_ticket_month = totals.cuts_month > 0
       ? branches.reduce((acc, b) => acc + b.avg_ticket_month * b.cuts_month, 0) / totals.cuts_month : 0;
     totals.avg_ticket = totals.cuts_week > 0          // el panel lo muestra en "Últimos 7 días"

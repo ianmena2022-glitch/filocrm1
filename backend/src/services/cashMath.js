@@ -230,7 +230,7 @@ function ensureBreakdownColumn() {
 //   facturado   = turnos cobrados (sin fiado) + ventas de productos
 //   ingresos    = turnos cobrados (sin fiado) + propinas de los turnos del dueño + todo otro ingreso
 //                 (productos, cobros de fiado, ingresos extra; la seña ya está dentro del turno)
-//   gastos      = gastos del local (sin liquidaciones) + comisiones de los barberos
+//   gastos      = gastos del local (sin liquidaciones) + comisiones de los profesionales
 //                 (turnos + productos + bonos). Las liquidaciones son el pago de esas comisiones:
 //                 restarlas otra vez las contaría dos veces.
 //   neto        = ingresos − gastos   (igual que la caja diaria)
@@ -522,7 +522,7 @@ async function methodMovementsForDay(shopId, date, method, tz) {
     tips.forEach(t => movements.push({ kind: 'tip', time: hhmm(t.time_start), sign: 1, amount: num(t.amt), title: 'Propina', subtitle: t.client_name || '' }));
     outflows.rows.forEach(r => movements.push({
       kind: 'expense', time: r.time, sign: -1, amount: num(r.amount), source_type: r.source_type || 'manual',
-      category: r.category || null, title: r.source_type === 'barber_settlement' ? 'Liquidación barbero' : 'Gasto',
+      category: r.category || null, title: r.source_type === 'barber_settlement' ? 'Liquidación profesional' : 'Gasto',
       subtitle: r.description || '', expense_id: r.id,
     }));
     movements.sort((x, y) => String(x.time).localeCompare(String(y.time)));
@@ -582,7 +582,7 @@ async function dayMovements(shopId, date, tz) {
   orphan.rows.forEach(r => all.push({
     kind: r.is_income ? 'income' : 'expense', time: r.time, sign: r.is_income ? 1 : -1, amount: parseFloat(r.amount || 0),
     source_type: r.source_type || 'manual', category: r.category || null,
-    title: r.is_income ? 'Ingreso' : (r.source_type === 'barber_settlement' ? 'Liquidación barbero' : 'Gasto'),
+    title: r.is_income ? 'Ingreso' : (r.source_type === 'barber_settlement' ? 'Liquidación profesional' : 'Gasto'),
     subtitle: r.description || '', expense_id: r.id, method: null,
   }));
   all.sort((x, y) => String(x.time).localeCompare(String(y.time)));

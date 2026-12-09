@@ -27,25 +27,25 @@ router.post('/sign-upload', auth, async (req, res) => {
   const shopId = ownerShopId(req);
   let folderScope = scope;
 
-  // Si viene con barberId, validar y usar carpeta por barbero
+  // Si viene con barberId, validar y usar carpeta por profesional
   if (scope === 'barber') {
     const barberId = parseInt(req.body?.barberId);
     if (!Number.isFinite(barberId)) return res.status(400).json({ error: 'barberId requerido' });
 
-    // Permisos: dueño siempre; barbero solo sobre sí mismo Y si el shop lo permite
+    // Permisos: dueño siempre; profesional solo sobre sí mismo Y si el shop lo permite
     if (req.isBarber) {
       if (barberId !== req.shopId) return res.status(403).json({ error: 'No autorizado' });
       const sh = await pool.query('SELECT barber_self_upload_enabled FROM shops WHERE id=$1', [shopId]);
       if (!sh.rows[0]?.barber_self_upload_enabled) {
-        return res.status(403).json({ error: 'La barbería no habilitó la carga de fotos para barberos' });
+        return res.status(403).json({ error: 'El negocio no habilitó la carga de fotos para profesionales' });
       }
     } else {
-      // Dueño: validar que el barbero pertenece a su shop
+      // Dueño: validar que el profesional pertenece a su shop
       const b = await pool.query(
         'SELECT 1 FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
         [barberId, shopId]
       );
-      if (!b.rows.length) return res.status(404).json({ error: 'Barbero no encontrado' });
+      if (!b.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
     }
     folderScope = `barber_${barberId}`;
   } else {
@@ -97,14 +97,14 @@ router.put('/shop/self-upload-toggle', auth, async (req, res) => {
   res.json({ ok: true, enabled });
 });
 
-// Helper permisos para endpoints de barbero
+// Helper permisos para endpoints de profesional
 async function canEditBarber(req, barberId) {
   const shopId = ownerShopId(req);
   if (req.isBarber) {
     if (barberId !== req.shopId) return { ok: false, code: 403, error: 'No autorizado' };
     const sh = await pool.query('SELECT barber_self_upload_enabled FROM shops WHERE id=$1', [shopId]);
     if (!sh.rows[0]?.barber_self_upload_enabled) {
-      return { ok: false, code: 403, error: 'La barbería no habilitó la carga de fotos para barberos' };
+      return { ok: false, code: 403, error: 'El negocio no habilitó la carga de fotos para profesionales' };
     }
     return { ok: true, shopId };
   }
@@ -112,7 +112,7 @@ async function canEditBarber(req, barberId) {
     'SELECT 1 FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
     [barberId, shopId]
   );
-  if (!b.rows.length) return { ok: false, code: 404, error: 'Barbero no encontrado' };
+  if (!b.rows.length) return { ok: false, code: 404, error: 'Profesional no encontrado' };
   return { ok: true, shopId };
 }
 

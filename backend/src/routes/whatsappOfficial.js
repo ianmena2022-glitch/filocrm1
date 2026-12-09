@@ -1,5 +1,5 @@
 // Webhook de WhatsApp Business Platform (API oficial de Meta).
-// Meta llama acá con los mensajes que reciben las barberías y el estado de los que se envían.
+// Meta llama acá con los mensajes que reciben los negocios y el estado de los que se envían.
 // Es la vía oficial (aparte de la vinculación por QR de services/whatsapp.js). Por ahora se verifica
 // la firma y se guarda cada evento; la bandeja y el envío por la API se arman sobre esto.
 //
@@ -49,7 +49,7 @@ router.post('/webhook', async (req, res) => {
   }
 });
 
-// ── Conexión de cada barbería (registro integrado de Meta) ───────────────────
+// ── Conexión de cada negocio (registro integrado de Meta) ───────────────────
 const auth = require('../middleware/auth');
 const wa   = require('../services/waOfficial');
 const waTpl = require('../services/waOfficialTemplates');
@@ -75,7 +75,7 @@ router.get('/official/config', auth, async (req, res) => {
     enabled: !req.isBarber && await officialEnabled(req.shopId) });
 });
 
-// GET /api/whatsapp/official/estimate — cuánto costaría por mes con lo que la barbería manda hoy
+// GET /api/whatsapp/official/estimate — cuánto costaría por mes con lo que el negocio manda hoy
 router.get('/official/estimate', auth, async (req, res) => {
   try {
     const wpp = require('../services/whatsapp');
@@ -86,7 +86,7 @@ router.get('/official/estimate', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// GET /api/whatsapp/official/status — si esta barbería ya conectó su número oficial
+// GET /api/whatsapp/official/status — si este negocio ya conectó su número oficial
 router.get('/official/status', auth, async (req, res) => {
   try {
     const r = await pool.query(
@@ -113,15 +113,15 @@ router.post('/official/connect', auth, ownerOnly, async (req, res) => {
       wabaId: clean(b.waba_id), phoneId: clean(b.phone_number_id), businessId: clean(b.business_id),
       coexistence: b.coexistence === true,
     });
-    // El mismo número no puede quedar conectado a dos barberías
+    // El mismo número no puede quedar conectado a dos negocios
     await pool.query(`UPDATE shops SET wa_official_phone_id=NULL, wa_official_token_enc=NULL WHERE wa_official_phone_id=$1 AND id<>$2`, [c.phoneId, req.shopId]);
     await pool.query(
       `UPDATE shops SET wa_official_waba_id=$1, wa_official_phone_id=$2, wa_official_business_id=$3, wa_official_phone=$4,
               wa_official_name=$5, wa_official_token_enc=$6, wa_official_pin_enc=$7, wa_official_coexistence=$8, wa_official_connected_at=NOW()
         WHERE id=$9`,
       [c.wabaId, c.phoneId, c.businessId, c.phone, c.name, c.tokenEnc, c.pinEnc, c.coexistence, req.shopId]);
-    console.log(`[whatsapp-oficial] barbería ${req.shopId} conectó ${c.phone || c.phoneId}${c.registerWarning ? ' (registro: ' + c.registerWarning + ')' : ''}`);
-    // Plantillas de avisos en la cuenta de la barbería (Meta las revisa; el webhook avisa cuando las aprueba)
+    console.log(`[whatsapp-oficial] negocio ${req.shopId} conectó ${c.phone || c.phoneId}${c.registerWarning ? ' (registro: ' + c.registerWarning + ')' : ''}`);
+    // Plantillas de avisos en la cuenta del negocio (Meta las revisa; el webhook avisa cuando las aprueba)
     waTpl.ensureTemplates(c.wabaId, wa.decrypt(c.tokenEnc)).catch(e => console.warn('[whatsapp-oficial] plantillas:', e.message));
     res.json({ ok: true, connected: true, phone: c.phone, name: c.name, coexistence: c.coexistence, warning: c.registerWarning || null });
   } catch (e) {
@@ -141,7 +141,7 @@ router.post('/official/templates/sync', auth, ownerOnly, async (req, res) => {
   } catch (e) { res.status(502).json({ error: e.message || 'No se pudo consultar a Meta' }); }
 });
 
-// POST /api/whatsapp/official/disconnect — saca la conexión oficial de esta barbería
+// POST /api/whatsapp/official/disconnect — saca la conexión oficial de este negocio
 router.post('/official/disconnect', auth, ownerOnly, async (req, res) => {
   try {
     await pool.query(

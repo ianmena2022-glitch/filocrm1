@@ -1,5 +1,5 @@
 // ─── Servicio de WhatsApp (corre aparte de la app) ───────────────────────────
-// Mantiene las conexiones de WhatsApp de todas las barberías, responde con el bot y manda los
+// Mantiene las conexiones de WhatsApp de todas los negocios, responde con el bot y manda los
 // mensajes que le pide la app principal. Se despliega muy de vez en cuando, así los deploys de
 // la app no desconectan ni reconectan ningún número.
 //

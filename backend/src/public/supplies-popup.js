@@ -1,5 +1,5 @@
 // FILO — ventana "¿Usaste algún insumo?" que aparece al completar un turno.
-// La usan el CRM y el panel del barbero:
+// La usan el CRM y el panel del profesional:
 //   FiloSupplies.open({ apptId, insumos, api, prefill, onSaved(result), onError(msg) })
 // `prefill` = { [product_id]: cantidad } con el consumo fijado de los servicios del turno (se puede corregir).
 // Las cantidades aceptan decimales (0,05 frasco de gel).

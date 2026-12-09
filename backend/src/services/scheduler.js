@@ -105,7 +105,7 @@ async function runTrialExpiration() {
              trial_ends_at = COALESCE(trial_ends_at, created_at + INTERVAL '7 days')
        WHERE subscription_status = 'trial'
          AND (is_test IS NULL OR is_test = FALSE)
-         AND (is_barber IS NULL OR is_barber = FALSE)   -- los barberos no tienen prueba propia: dependen del local
+         AND (is_barber IS NULL OR is_barber = FALSE)   -- los profesionales no tienen prueba propia: dependen del local
          AND plan IS DISTINCT FROM 'test'
          AND (
            (trial_ends_at IS NOT NULL AND trial_ends_at < NOW() - ($1::int || ' days')::interval)
@@ -414,16 +414,16 @@ async function runAppointmentReminders({ ignoreQuietHours = false } = {}) {
 
       let msg = null;
       if (tpls.recordatorio && String(tpls.recordatorio).trim()) {
-        msg = wpp.renderTemplate(tpls.recordatorio, { nombre, hora, barberia: a.shop_name || 'la barbería', fecha, servicio: a.service_name || '' });
+        msg = wpp.renderTemplate(tpls.recordatorio, { nombre, hora, barberia: a.shop_name || 'el negocio', fecha, servicio: a.service_name || '' });
       } else {
         try {
           const { generateMessage } = require('./ai');
-          msg = await generateMessage(a.shop_id, 'recordatorio', { clientName: nombre, hora, fecha, shopName: a.shop_name || 'la barbería', serviceName: a.service_name || null });
+          msg = await generateMessage(a.shop_id, 'recordatorio', { clientName: nombre, hora, fecha, shopName: a.shop_name || 'el negocio', serviceName: a.service_name || null });
         } catch (_) {}
       }
       // ¿El turno es mañana? (aviso de la noche anterior, o 12/24 h antes que cae el día previo)
       const tomorrow = !!a._nightBefore || a.is_tomorrow === true;
-      if (!msg) msg = require('./msgVariants').reminderText({ nombre, hora, shop: a.shop_name || 'la barbería', manana: tomorrow });
+      if (!msg) msg = require('./msgVariants').reminderText({ nombre, hora, shop: a.shop_name || 'el negocio', manana: tomorrow });
       // Si el turno es hoy, plantillas viejas que dicen "mañana" (el día) se corrigen a "hoy", sin
       // tocar "a la mañana" / "esta mañana" / "pasado mañana" (la hora del día).
       if (!tomorrow) msg = fixMananaToHoy(msg);
@@ -431,7 +431,7 @@ async function runAppointmentReminders({ ignoreQuietHours = false } = {}) {
 
       try {
         await wpp.sendText(a.shop_id, a.client_phone, msg, { category: 'reminders',
-          template: { name: 'filo_recordatorio_turno', params: [nombre, a.shop_name || 'la barbería', tomorrow ? 'mañana' : 'hoy', hora] } });
+          template: { name: 'filo_recordatorio_turno', params: [nombre, a.shop_name || 'el negocio', tomorrow ? 'mañana' : 'hoy', hora] } });
         await markDone(a.id);
         sent++;
       } catch (e) {

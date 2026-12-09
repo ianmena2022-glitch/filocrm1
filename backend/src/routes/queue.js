@@ -41,7 +41,7 @@ function ensureQueueApptColumn() {
 }
 
 // Al llamar a un cliente de la fila se crea su turno (confirmado, "fila virtual") para que
-// aparezca en la agenda del dueño/cajera y se pueda cobrar desde ahí. El barbero puede
+// aparezca en la agenda del dueño/cajera y se pueda cobrar desde ahí. El profesional puede
 // seguir cobrándolo desde su pantalla: /complete reutiliza este mismo turno.
 async function createQueueAppointment(shopId, entry, barberId) {
   const tz = await getShopTz(shopId);
@@ -94,8 +94,8 @@ async function createQueueAppointment(shopId, entry, barberId) {
 }
 
 // ─── Cálculo de la espera de un cliente de la fila ───────────────────────────
-// Simula a cada barbero con lo que ya tiene: el cliente que está atendiendo, sus turnos
-// agendados de hoy y la gente de la fila que le toca antes. Así, si elegí a un barbero que
+// Simula a cada profesional con lo que ya tiene: el cliente que está atendiendo, sus turnos
+// agendados de hoy y la gente de la fila que le toca antes. Así, si elegí a un profesional que
 // está atendiendo y tiene un turno después, no me dice "sos el siguiente".
 const toMin = (hhmm) => { const [h, m] = String(hhmm || '00:00').split(':').map(Number); return h * 60 + (m || 0); };
 
@@ -123,7 +123,7 @@ async function computeWaitInfo(shopId, entry) {
   const obs = avgQ.rows[0]?.avg_min != null ? parseFloat(avgQ.rows[0].avg_min) : null;
   const dur = obs && obs > 0 ? Math.min(Math.max(Math.round(obs), 10), 60) : 25;
 
-  // Un "carril" por barbero (sin barberos: uno solo, el del local)
+  // Un "carril" por profesional (sin profesionales: uno solo, el del local)
   const lanes = {};
   const ids = barbersQ.rows.map(r => r.id);
   const keyOf = (barberId) => (ids.length ? barberId : 'local');
@@ -140,8 +140,8 @@ async function computeWaitInfo(shopId, entry) {
     }
     lane.free = Math.max(lane.free, calledMin + dur, now + 5);
   }
-  // Trabajo acumulado de cada barbero (turnos del día y de la semana, sin cancelados): un turno
-  // sin barbero asignado se le suma al que menos trabajo tiene, igual que "cualquier profesional"
+  // Trabajo acumulado de cada profesional (turnos del día y de la semana, sin cancelados): un turno
+  // sin profesional asignado se le suma al que menos trabajo tiene, igual que "cualquier profesional"
   const load = {};
   if (ids.length) {
     const lq = await pool.query(
@@ -191,8 +191,8 @@ async function computeWaitInfo(shopId, entry) {
     return best;
   };
 
-  // Los que están antes en la fila. Si elegí a un barbero, solo me demoran los suyos
-  // (el barbero llama primero a los que lo eligieron a él).
+  // Los que están antes en la fila. Si elegí a un profesional, solo me demoran los suyos
+  // (el profesional llama primero a los que lo eligieron a él).
   const mine = entry.barber_id && lanes[keyOf(entry.barber_id)];
   const relevant = mine ? aheadQ.rows.filter(r => r.barber_id === entry.barber_id) : aheadQ.rows;
   const starts = [];
@@ -204,11 +204,11 @@ async function computeWaitInfo(shopId, entry) {
   }
   const finalLane = bestLane(mine ? entry.barber_id : null);
   const me = place(finalLane, false);
-  // Turnos agendados que ese barbero atiende antes que yo
+  // Turnos agendados que ese profesional atiende antes que yo
   const apptsAhead = (finalLane.apptsServed || 0) + me.apptsBefore;
 
   // Gente de la fila que se atiende antes que yo (con "cualquiera", los que esperan a otro
-  // barbero que se libera después no cuentan)
+  // profesional que se libera después no cuentan)
   const queueAhead = starts.filter(t => t <= me.start).length;
   return {
     position: queueAhead + apptsAhead,
@@ -240,7 +240,7 @@ router.post('/:slug/join', joinLimiter, async (req, res) => {
       [slug]
     );
     if (!shopRes.rows.length) {
-      return res.status(404).json({ error: 'Barbería no encontrada' });
+      return res.status(404).json({ error: 'Negocio no encontrada' });
     }
     const shop = shopRes.rows[0];
 
@@ -300,7 +300,7 @@ router.post('/:slug/join', joinLimiter, async (req, res) => {
       }
     }
 
-    // Validar que el barbero elegido pertenezca a este shop (si vino uno)
+    // Validar que el profesional elegido pertenezca a este shop (si vino uno)
     let validBarberId = null;
     if (barber_id) {
       const bChk = await pool.query(
@@ -310,7 +310,7 @@ router.post('/:slug/join', joinLimiter, async (req, res) => {
       if (bChk.rows.length) validBarberId = bChk.rows[0].id;
     }
 
-    // Insert entry (con servicio y barbero opcional). Precio no puede ser negativo.
+    // Insert entry (con servicio y profesional opcional). Precio no puede ser negativo.
     // El servicio y su precio salen de la lista del local (no del precio que manda la página pública).
     // Si no coincide con ninguno se guarda sin precio y se completa al cobrar.
     let svcName = cleanTxt(service_name, 120) || null;
@@ -330,7 +330,7 @@ router.post('/:slug/join', joinLimiter, async (req, res) => {
       [shop.id, resolvedName, phone || null, clientId, svcName, safePrice, validBarberId, publicToken]
     );
     const entry_id = insertRes.rows[0].id;
-    // Eligió "cualquier profesional" pudiendo elegir (hay 2+ barberos): puede sumar el bonus de puntos
+    // Eligió "cualquier profesional" pudiendo elegir (hay 2+ profesionales): puede sumar el bonus de puntos
     if (!validBarberId) {
       try {
         const nb = await pool.query('SELECT COUNT(*)::int AS n FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE', [shop.id]);
@@ -341,7 +341,7 @@ router.post('/:slug/join', joinLimiter, async (req, res) => {
       } catch (e) { console.warn('[QUEUE] any_barber:', e.message); }
     }
 
-    // Posición y espera reales: tiene en cuenta el barbero elegido, a quién está atendiendo
+    // Posición y espera reales: tiene en cuenta el profesional elegido, a quién está atendiendo
     // y sus turnos agendados (antes contaba solo la gente anotada antes en todo el local)
     const info = await computeWaitInfo(shop.id, { id: entry_id, barber_id: validBarberId });
 
@@ -371,7 +371,7 @@ router.get('/:slug/status', async (req, res) => {
       [slug]
     );
     if (!shopRes.rows.length) {
-      return res.status(404).json({ error: 'Barbería no encontrada' });
+      return res.status(404).json({ error: 'Negocio no encontrada' });
     }
     const shop = shopRes.rows[0];
 
@@ -397,7 +397,7 @@ router.get('/:slug/status', async (req, res) => {
     if (entry.status === 'called') {
       return res.json({
         status: 'called',
-        message: '¡Es tu turno! Andá para la barbería 💈'
+        message: '¡Es tu turno! Andá para el negocio 💈'
       });
     }
     if (entry.status === 'served') {
@@ -407,7 +407,7 @@ router.get('/:slug/status', async (req, res) => {
       return res.json({ status: 'left' });
     }
 
-    // waiting — posición y espera reales (barbero elegido, su cliente actual y sus turnos)
+    // waiting — posición y espera reales (profesional elegido, su cliente actual y sus turnos)
     const info = await computeWaitInfo(shop.id, entry);
 
     return res.json({
@@ -473,7 +473,7 @@ router.post('/:slug/leave', async (req, res) => {
     const { entry_id, token } = req.body;
     if (!entry_id) return res.status(400).json({ error: 'entry_id requerido' });
     const shopRes = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
-    if (!shopRes.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shopRes.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     await ensureQueueTokenColumn();
     await ensureQueueApptColumn();
     // Solo quien se anotó (tiene la clave) puede salir; las entradas viejas sin clave siguen funcionando
@@ -494,16 +494,16 @@ router.post('/:slug/leave', async (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Error interno' }); }
 });
 
-// ─── Helper: si el usuario es un barbero, usar parent_shop_id ───────────────
+// ─── Helper: si el usuario es un profesional, usar parent_shop_id ───────────────
 async function resolveShopId(authShopId) {
   const r = await pool.query('SELECT parent_shop_id FROM shops WHERE id=$1', [authShopId]);
   return r.rows[0]?.parent_shop_id || authShopId;
 }
 
 // ─── PROTECTED: get queue ────────────────────────────────────────────────────
-// El dueño ve toda la fila. El barbero también ve toda la fila (con la marca de a quién espera
+// El dueño ve toda la fila. El profesional también ve toda la fila (con la marca de a quién espera
 // cada cliente), pero los turnos de hoy son los suyos + los sin asignar, y los teléfonos de los
-// clientes que eligieron a otro barbero no se muestran.
+// clientes que eligieron a otro profesional no se muestran.
 router.get('/', auth, async (req, res) => {
   try {
     const shopId = await resolveShopId(req.shopId);
@@ -531,7 +531,7 @@ router.get('/', auth, async (req, res) => {
 
     const apptBarberFilter = callerIsBarber ? 'AND (barber_id = $3 OR barber_id IS NULL)' : '';
     const apptParams = callerIsBarber ? [shopId, shopTz, req.shopId] : [shopId, shopTz];
-    // "Atendidos hoy": del barbero si es un barbero, del local si es el dueño; el día corta a medianoche del local
+    // "Atendidos hoy": del profesional si es un profesional, del local si es el dueño; el día corta a medianoche del local
     const servedBarberFilter = callerIsBarber ? 'AND barber_id = $3' : '';
     const servedParams = callerIsBarber ? [shopId, shopTz, req.shopId] : [shopId, shopTz];
 
@@ -578,7 +578,7 @@ router.get('/', auth, async (req, res) => {
       ? parseFloat(avgRes.rows[0].avg_min)
       : null;
 
-    // Un barbero no ve el teléfono de los clientes que eligieron a otro barbero
+    // Un profesional no ve el teléfono de los clientes que eligieron a otro profesional
     const entries = callerIsBarber
       ? entriesRes.rows.map(e => (e.barber_id && e.barber_id !== req.shopId) ? { ...e, client_phone: null } : e)
       : entriesRes.rows;
@@ -604,25 +604,25 @@ router.post('/next', auth, async (req, res) => {
 
     // Get shop name
     const shopRes = await pool.query('SELECT name FROM shops WHERE id=$1', [shopId]);
-    const shopName = shopRes.rows[0]?.name || 'la barbería';
+    const shopName = shopRes.rows[0]?.name || 'el negocio';
 
-    // Si el que llama es barbero: priorizar entries asignadas a él, después "cualquier barbero" (NULL)
+    // Si el que llama es profesional: priorizar entries asignadas a él, después "cualquier profesional" (NULL)
     const callerRes = await pool.query('SELECT is_barber FROM shops WHERE id=$1', [req.shopId]);
     const isBarber = callerRes.rows[0]?.is_barber || false;
 
-    // El dueño/cajera puede llamar para un barbero en particular (elige quién atiende) o sin barbero
+    // El dueño/cajera puede llamar para un profesional en particular (elige quién atiende) o sin profesional
     let forBarberId = isBarber ? req.shopId : null;
     if (!isBarber && req.body && req.body.barber_id) {
       const bChk = await pool.query(
         'SELECT id FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
         [parseInt(req.body.barber_id), shopId]
       );
-      if (!bChk.rows.length) return res.status(400).json({ error: 'Barbero inválido para este local' });
+      if (!bChk.rows.length) return res.status(400).json({ error: 'Profesional inválido para este local' });
       forBarberId = bChk.rows[0].id;
     }
 
-    // Para un barbero: primero los que lo eligieron a él, después los "cualquiera".
-    // Sin barbero: el primero que llegó.
+    // Para un profesional: primero los que lo eligieron a él, después los "cualquiera".
+    // Sin profesional: el primero que llegó.
     const entryQuery = forBarberId
       ? `SELECT * FROM queue_entries
          WHERE shop_id=$1 AND status='waiting' AND (barber_id = $2 OR barber_id IS NULL)
@@ -634,7 +634,7 @@ router.post('/next', auth, async (req, res) => {
 
     const entryRes = await pool.query(entryQuery, entryParams);
     if (!entryRes.rows.length) {
-      return res.json({ ok: false, message: forBarberId && !isBarber ? 'No hay nadie en la fila para ese barbero' : 'No hay nadie en la fila para vos' });
+      return res.json({ ok: false, message: forBarberId && !isBarber ? 'No hay nadie en la fila para ese profesional' : 'No hay nadie en la fila para vos' });
     }
     const entry = entryRes.rows[0];
 
@@ -758,8 +758,8 @@ router.post('/complete/:id', auth, async (req, res) => {
       return res.json({ ok: true, appointment_id: entry.appointment_id || null, already_completed: true });
     }
 
-    // Si cobra un barbero, el corte es suyo (o del barbero al que ya estaba asignado). El dueño
-    // puede elegir otro barbero, pero tiene que ser de este local.
+    // Si cobra un profesional, el corte es suyo (o del profesional al que ya estaba asignado). El dueño
+    // puede elegir otro profesional, pero tiene que ser de este local.
     let finalBarberId = req.isBarber ? (entry.barber_id || req.shopId) : (barber_id || entry.barber_id || null);
     let barberName = null;
     if (finalBarberId) {
@@ -769,7 +769,7 @@ router.post('/complete/:id', auth, async (req, res) => {
       );
       if (bRes.rows.length) {
         barberName = bRes.rows[0].name;
-        // Comisión: la del servicio si tiene una propia; si no, la que el dueño le configuró al barbero
+        // Comisión: la del servicio si tiene una propia; si no, la que el dueño le configuró al profesional
         // (no la que manda la pantalla, que puede estar desactualizada)
         if (!svcPctSet) pct = bRes.rows[0].barber_commission_pct != null ? parseInt(bRes.rows[0].barber_commission_pct) : 50;
       } else {
@@ -831,7 +831,7 @@ router.post('/complete/:id', auth, async (req, res) => {
       [service_name, p, payment_method, t, finalBarberId, apptId, entry.id]
     );
 
-    // Comisión si hay barbero y precio
+    // Comisión si hay profesional y precio
     if (finalBarberId && p > 0) {
       await db.query(
         `INSERT INTO commission_splits

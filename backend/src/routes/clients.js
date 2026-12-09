@@ -148,7 +148,7 @@ router.put('/:id', auth, async (req, res) => {
   try {
     const effectiveShopId = req.parentShopId || req.shopId;
 
-    // Modo referido: solo sumar puntos sin tocar otros campos (solo dueños, no barberos)
+    // Modo referido: solo sumar puntos sin tocar otros campos (solo dueños, no profesionales)
     if (_add_points !== undefined) {
       if (req.isBarber) return res.status(403).json({ error: 'No autorizado' });
       const pts = parseInt(_add_points) || 0;

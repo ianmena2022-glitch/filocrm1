@@ -554,7 +554,7 @@ async function recordUnmatchedPayment({ paymentId, amount, reason, shopId = null
   } catch (e) { console.error('[Pagos] no se pudo registrar el pago sin asignar:', e.message); }
 }
 
-// Activa un plan mensual para una barbería. Centraliza la lógica (shops row,
+// Activa un plan mensual para un negocio. Centraliza la lógica (shops row,
 // idempotencia, referrals, afiliados, WhatsApp de confirmación). No tira; loguea errores.
 // force=true: lo asigna el admin a mano (no se valida el monto).
 async function activateShopPlan({ shopId, plan, paymentId, paidAmount, promotionId = null, force = false }) {

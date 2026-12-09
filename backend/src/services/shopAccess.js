@@ -27,6 +27,6 @@ async function shopHasAccess(shopId) {
   return false; // vencida o cancelada
 }
 
-const INACTIVE_MSG = 'Esta barbería no está tomando turnos online en este momento. Comunicate directamente con el local.';
+const INACTIVE_MSG = 'Este negocio no está tomando turnos online en este momento. Comunicate directamente con el local.';
 
 module.exports = { shopHasAccess, INACTIVE_MSG };

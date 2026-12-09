@@ -1,6 +1,6 @@
 // Bonus de puntos por elegir "cualquier profesional" (reserva online o fila virtual).
 // El dueño lo activa desde Configuración y elige el %. Sirve para repartir el trabajo:
-// el turno "cualquiera" siempre va al barbero libre con menos trabajo.
+// el turno "cualquiera" siempre va al profesional libre con menos trabajo.
 const pool = require('../db/pool');
 
 let _ready = null;

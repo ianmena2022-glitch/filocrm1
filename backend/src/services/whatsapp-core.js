@@ -775,7 +775,7 @@ async function handleComprobanteMedia(shopId, phone, remoteJid, sock, mediaType,
     }
 
     if (!result) {
-      await _say(shopId, sock, remoteJid, phone, 'No pudimos verificar el comprobante. Intentá de nuevo o contactá al barbero.');
+      await _say(shopId, sock, remoteJid, phone, 'No pudimos verificar el comprobante. Intentá de nuevo o contactá al profesional.');
       return true;
     }
 
@@ -1535,7 +1535,7 @@ async function notifyBanned(shopId) {
   try {
     await require('./notifications').create({
       shopId, recipientShopId: shopId, type: 'wpp.banned', icon: '⛔',
-      title: 'WhatsApp bloqueó el número de la barbería',
+      title: 'WhatsApp bloqueó el número del negocio',
       body: 'FILO dejó de usarlo para no empeorar el bloqueo. Recuperalo desde la app de WhatsApp y esperá unos días antes de volver a conectarlo.',
       link: '/app#configuracion',
     });
@@ -1844,7 +1844,7 @@ async function reconnectAllShops() {
 }
 
 // ── Idle sweeper + LRU cap ──────────────────────────────────────────────────
-// Pensado para escalar: una barbería que no envía/recibe hace ≥90min baja a cold.
+// Pensado para escalar: un negocio que no envía/recibe hace ≥90min baja a cold.
 // La próxima llamada a sendText la reconecta on-demand (ya existe esa lógica).
 // Las entrantes se pierden mientras está cold — por eso TTL amplio (90m default).
 async function _closeIdleSock(shopId, reason) {

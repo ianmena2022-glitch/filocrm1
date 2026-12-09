@@ -1,6 +1,6 @@
-// Envío por WhatsApp oficial (Cloud API de Meta) para las barberías que conectaron su número.
+// Envío por WhatsApp oficial (Cloud API de Meta) para los negocios que conectaron su número.
 // Reglas de Meta:
-//  · si el cliente le escribió a la barbería en las últimas 24 h, se puede mandar el texto tal cual;
+//  · si el cliente le escribió al negocio en las últimas 24 h, se puede mandar el texto tal cual;
 //  · si no, hace falta una plantilla aprobada (opts.template = { name, params }).
 //  · los mensajes promocionales (kind: 'marketing') necesitan plantillas de marketing: por ahora no se mandan.
 const pool = require('../db/pool');
@@ -10,7 +10,7 @@ const { normalizePhoneAR } = require('./wppText');
 
 function err(code, msg) { const e = new Error(msg); e.code = code; return e; }
 
-// Conexión oficial de la barbería (null si no tiene)
+// Conexión oficial del negocio (null si no tiene)
 async function officialFor(shopId) {
   try {
     const r = await pool.query(
@@ -32,7 +32,7 @@ async function approved(wabaId, name) {
   return r.rows[0]?.status === 'APPROVED';
 }
 
-// Devuelve { handled:false } si la barbería no usa la vía oficial (sigue por QR como siempre).
+// Devuelve { handled:false } si el negocio no usa la vía oficial (sigue por QR como siempre).
 async function route(shopId, phone, message, opts = {}) {
   const o = await officialFor(shopId);
   if (!o) return { handled: false };
@@ -105,11 +105,11 @@ async function handleInbound(phoneId, m) {
   const shopId = o.id;
   const phone = normalizePhoneAR(m.from) || m.from;
   const text = inboundText(m).trim();
-  console.log(`[whatsapp-oficial] mensaje de ${phone} a la barbería ${shopId}: tipo=${m.type}${text ? ` "${text.slice(0, 60)}"` : ''}`);
+  console.log(`[whatsapp-oficial] mensaje de ${phone} al negocio ${shopId}: tipo=${m.type}${text ? ` "${text.slice(0, 60)}"` : ''}`);
   if (!text) return;   // fotos/comprobantes sin texto, audios, stickers: por ahora no se responden
 
   // Leído + "escribiendo…" solo cuando se va a responder (como el QR): si el bot no contesta,
-  // el mensaje queda sin leer para que el barbero lo vea y responda él.
+  // el mensaje queda sin leer para que el profesional lo vea y responda él.
   const markRead = async () => {
     try { await wa.graph('POST', `/${o.phone_id}/messages`, { token: wa.decrypt(o.token_enc), body: { messaging_product: 'whatsapp', status: 'read', message_id: m.id, typing_indicator: { type: 'text' } } }); }
     catch (e) { console.warn('[whatsapp-oficial] leído:', e.message); }

@@ -25,7 +25,7 @@ async function seedDefaults(shopId) {
 }
 
 // GET /api/payment-methods — list all methods for this shop
-// Los barberos usan los métodos del shop padre (dueño)
+// Los profesionales usan los métodos del shop padre (dueño)
 router.get('/', auth, async (req, res) => {
   const shopId = (req.isBarber && req.parentShopId) ? req.parentShopId : req.shopId;
   try {

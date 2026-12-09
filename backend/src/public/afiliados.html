@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FILO Afiliados — Ganá dinero recomendando FILO</title>
-<meta name="description" content="Programa de afiliados FILO CRM: recomendá el sistema a barberías y ganá una comisión por cada cliente que se suma.">
+<meta name="description" content="Programa de afiliados FILO CRM: recomendá el sistema a negocios y ganá una comisión por cada cliente que se suma.">
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="FILO Afiliados — Ganá dinero recomendando FILO">
-<meta property="og:description" content="Programa de afiliados FILO CRM: ganá comisión por cada barbería que recomendás.">
+<meta property="og:description" content="Programa de afiliados FILO CRM: ganá comisión por cada negocio que recomendás.">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="/logo_f.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
@@ -176,7 +176,7 @@ footer a{color:var(--y);text-decoration:none}
   <div class="hero" style="position:relative;z-index:1">
     <div class="hero-tag">Programa de Afiliados</div>
     <h1>Recomendá FILO.<br><span>Ganá en efectivo.</span></h1>
-    <p>Compartí tu link, y cada barbería que se suscriba te genera una comisión directa en tu cuenta bancaria. Sin límites, sin vencimientos.</p>
+    <p>Compartí tu link, y cada negocio que se suscriba te genera una comisión directa en tu cuenta bancaria. Sin límites, sin vencimientos.</p>
     <div class="hero-cta">
       <button class="btn btn-yellow" style="padding:14px 32px;font-size:16px" onclick="showAuth('register')">🚀 EMPEZAR GRATIS</button>
       <button class="btn btn-outline" style="padding:14px 32px;font-size:16px" onclick="document.getElementById('sec-comisiones').scrollIntoView({behavior:'smooth'})">Ver comisiones</button>
@@ -355,7 +355,7 @@ footer a{color:var(--y);text-decoration:none}
       <div class="section-title" style="margin-bottom:24px">Preguntas frecuentes</div>
       <div class="faq-item">
         <div class="faq-q">¿Cuánto puedo ganar?</div>
-        <div class="faq-a">No hay límite. Cada barbería que se suscriba a través de tu link te genera una comisión. Con 10 barberías en Staff ya son $160.000 por mes.</div>
+        <div class="faq-a">No hay límite. Cada negocio que se suscriba a través de tu link te genera una comisión. Con 10 negocios en Staff ya son $160.000 por mes.</div>
       </div>
       <div class="faq-item">
         <div class="faq-q">¿Cómo cobro?</div>
@@ -367,7 +367,7 @@ footer a{color:var(--y);text-decoration:none}
       </div>
       <div class="faq-item">
         <div class="faq-q">¿La comisión es por el primer pago o recurrente?</div>
-        <div class="faq-a">Es una comisión one-time por el primer pago de cada barbería. No es recurrente.</div>
+        <div class="faq-a">Es una comisión one-time por el primer pago de cada negocio. No es recurrente.</div>
       </div>
       <div class="faq-item" style="border-bottom:none">
         <div class="faq-q">¿Hay algún costo para ser afiliado?</div>
@@ -736,7 +736,7 @@ footer a{color:var(--y);text-decoration:none}
 </script>
 
 <footer>
-  <div style="margin-bottom:8px"><strong style="color:var(--y)">FILO</strong> — Sistema de gestión para barberías</div>
+  <div style="margin-bottom:8px"><strong style="color:var(--y)">FILO</strong> — Sistema de gestión para negocios</div>
   <div><a href="/">filocrm.com.ar</a> · <a href="https://wa.me/5491126604247">Soporte</a></div>
 </footer>
 
@@ -897,7 +897,7 @@ function renderDashboard(aff, stats, commissions) {
   }
   table.innerHTML = `<table>
     <thead><tr>
-      <th>Barbería</th><th>Plan</th><th>Comisión</th><th>Estado</th><th>Fecha</th>
+      <th>Negocio</th><th>Plan</th><th>Comisión</th><th>Estado</th><th>Fecha</th>
     </tr></thead>
     <tbody>
       ${commissions.map(c => `
@@ -928,7 +928,7 @@ function copyLink() {
 function shareWA() {
   const link = document.getElementById('aff-link').textContent;
   if (!link) return;
-  const msg = encodeURIComponent(`Mirá FILO, el sistema que usan las barberías para gestionar todo automáticamente. Probalo gratis: ${link}`);
+  const msg = encodeURIComponent(`Mirá FILO, el sistema que usan los negocios para gestionar todo automáticamente. Probalo gratis: ${link}`);
   window.open(`https://wa.me/?text=${msg}`, '_blank');
 }
 

@@ -763,7 +763,7 @@ async function api(method, path, body) {
   return data;
 }
 
-// La sesión venció (dura 30 días), el barbero fue dado de baja o la sucursal se desactivó:
+// La sesión venció (dura 30 días), el profesional fue dado de baja o la sucursal se desactivó:
 // volver a la pantalla de ingreso con el motivo, en vez de dejar la pantalla fallando sin avisar
 function sessionExpired(msg) {
   if (_pollingInterval) { clearInterval(_pollingInterval); _pollingInterval = null; }
@@ -804,7 +804,7 @@ async function login() {
 
     if (data.error) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
     if (!data.shop?.is_barber && data.shop?.plan !== 'test') {
-      errEl.textContent = 'Esta pantalla es solo para barberos. Entrá desde /app';
+      errEl.textContent = 'Esta pantalla es solo para profesionales. Entrá desde /app';
       errEl.style.display = 'block';
       return;
     }
@@ -1383,7 +1383,7 @@ async function loadFila() {
         const barberTag = mine
           ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,209,0,.12);color:var(--yellow);font-weight:700">PARA MÍ</span>`
           : other
-            ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(122,184,255,.1);color:#7ab8ff;font-weight:700">PARA ${escHtml((e.barber_name || 'OTRO BARBERO').toUpperCase())}</span>`
+            ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(122,184,255,.1);color:#7ab8ff;font-weight:700">PARA ${escHtml((e.barber_name || 'OTRO PROFESIONAL').toUpperCase())}</span>`
             : `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);font-weight:700">CUALQUIERA</span>`;
         return `<div class="queue-item"${other ? ' style="opacity:.6"' : ''}>
           <div class="queue-pos">${i + 1}°</div>
@@ -1936,7 +1936,7 @@ function animateStat(el, finalValue, opts) {
   requestAnimationFrame(tick);
 }
 
-// ─── FOTOS DEL BARBERO (self-upload) ─────────────────────
+// ─── FOTOS DEL PROFESIONAL (self-upload) ─────────────────────
 async function uploadToCloudinary(file, scope, barberId) {
   // Achica la foto (máx 2000 px) y valida con mensajes claros (public/image-prep.js)
   const ready = await window.filoPrepareImage(file);
@@ -2036,7 +2036,7 @@ if (token && me?.is_barber) {
 }
 </script>
 
-<!-- MODAL: Venta de producto (barbero) -->
+<!-- MODAL: Venta de producto (profesional) -->
 <!-- Modal agregar turno -->
 <style>
 .aa-dd { position:relative; }

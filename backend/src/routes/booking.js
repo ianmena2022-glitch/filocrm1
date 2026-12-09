@@ -68,10 +68,10 @@ function shopDayRanges(scheduleRaw, date, specialRaw) {
   return ranges.map(r => ({ from: toMin(r.start || '09:00'), to: toMin(r.end || '20:00') }));
 }
 
-// De qué cuenta salen los barberos de una página de reservas. Los barberos de una sucursal
+// De qué cuenta salen los profesionales de una página de reservas. Los profesionales de una sucursal
 // están cargados en la sucursal; solo si la sucursal no tiene ninguno se usan los del dueño
-// enterprise. (Antes las sucursales siempre buscaban en el enterprise, que no tiene barberos:
-// la página no mostraba el equipo, no se podía elegir barbero ni se asignaba ninguno.)
+// enterprise. (Antes las sucursales siempre buscaban en el enterprise, que no tiene profesionales:
+// la página no mostraba el equipo, no se podía elegir profesional ni se asignaba ninguno.)
 async function barberOwnerId(db, shop) {
   if (!(shop.is_branch && shop.parent_enterprise_id)) return shop.id;
   const own = await db.query('SELECT 1 FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE LIMIT 1', [shop.id]);
@@ -87,7 +87,7 @@ const publicGetLimiter = rateLimit({
   message: { error: 'Demasiadas solicitudes. Esperá un momento.' },
 });
 
-// Helper: verificar si un barbero trabaja en una fecha+hora dada
+// Helper: verificar si un profesional trabaja en una fecha+hora dada
 // barberSchedule: null = sin restricciones (siempre disponible)
 // date: 'YYYY-MM-DD', timeStart/timeEnd: 'HH:MM' (el turno tiene que terminar antes de que se vaya)
 function isBarberAvailable(barberSchedule, date, timeStart, timeEnd) {
@@ -103,8 +103,8 @@ function isBarberAvailable(barberSchedule, date, timeStart, timeEnd) {
 }
 
 const parseJ = (v) => { if (typeof v === 'string') { try { return JSON.parse(v); } catch { return null; } } return v || null; };
-// Lo que atiende un barbero en una fecha, teniendo en cuenta los días libres y horarios especiales
-// que el dueño le cargó a ese barbero: false = no atiende; [{from,to}] = franjas en minutos; null = sin límite
+// Lo que atiende un profesional en una fecha, teniendo en cuenta los días libres y horarios especiales
+// que el dueño le cargó a ese profesional: false = no atiende; [{from,to}] = franjas en minutos; null = sin límite
 function barberDayRanges(barber, date, shopRow) {
   const off = parseJ(shopRow && shopRow.barber_closed_days) || {};
   if (Array.isArray(off[date]) && off[date].map(Number).includes(Number(barber.id))) return false;
@@ -117,13 +117,13 @@ function barberDayRanges(barber, date, shopRow) {
   if (!cfg.from || !cfg.to) return null;
   return [{ from: toMin(cfg.from), to: toMin(cfg.to) }];
 }
-// ¿El barbero puede atender de startMin a endMin? (el turno tiene que entrar entero en una franja)
+// ¿El profesional puede atender de startMin a endMin? (el turno tiene que entrar entero en una franja)
 function barberFreeAt(ranges, startMin, endMin) {
   if (ranges === false) return false;
   if (ranges === null) return true;
   return ranges.some(r => startMin >= r.from && endMin <= r.to);
 }
-// Franjas de horarios especiales de barberos para una fecha (abren horarios aunque el local esté cerrado ese día)
+// Franjas de horarios especiales de profesionales para una fecha (abren horarios aunque el local esté cerrado ese día)
 function barberSpecialRanges(shopRow, date) {
   const byBarber = (parseJ(shopRow && shopRow.barber_special_hours) || {})[date] || {};
   const out = [];
@@ -169,7 +169,7 @@ function buildSegments(svcRows, cats) {
   return segs;
 }
 // Se usa la lógica por categorías si hay más de un tramo o si la categoría limita horario o profesionales
-// (las barberías sin categorías siguen con el cálculo de siempre)
+// (los negocios sin categorías siguen con el cálculo de siempre)
 const needsChain = (segs) => segs.length > 1 || segs.some(g => g.cat.id !== null || g.cat.schedule || (g.cat.barber_ids && g.cat.barber_ids.length));
 async function chainContext(db, { shopId, barberShopId, date, excludeIds }) {
   const barbers = (await db.query('SELECT id, name, barber_schedule, barber_commission_pct FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE ORDER BY id', [barberShopId])).rows;
@@ -242,7 +242,7 @@ function chainStarts(segments, shopRow, date, slotInterval) {
 }
 const hhmmOf = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-// Para la página: los cambios de cada barbero de hoy en adelante → { fecha: false | [{start,end}] }
+// Para la página: los cambios de cada profesional de hoy en adelante → { fecha: false | [{start,end}] }
 function barberDateOverrides(barberId, shopRow, today) {
   const out = {};
   const off = parseJ(shopRow && shopRow.barber_closed_days) || {};
@@ -252,7 +252,7 @@ function barberDateOverrides(barberId, shopRow, today) {
   return out;
 }
 
-// GET /api/booking/:slug — info pública de la barbería para el formulario
+// GET /api/booking/:slug — info pública del negocio para el formulario
 router.get('/:slug', publicGetLimiter, async (req, res) => {
   try {
     const shop = await pool.query(
@@ -261,7 +261,7 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
         AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`,
       [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopData = shop.rows[0];
     // Cuenta vencida: la página no toma turnos
     if (!(await shopHasAccess(shopData.id))) return res.status(403).json({ error: INACTIVE_MSG, code: 'SHOP_INACTIVE' });
@@ -288,8 +288,8 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
       [shopData.id]
     );
 
-    // Si tiene eleccion de barbero activa, incluir lista de barberos con sus horarios
-    // Para sucursales, heredar allow_barber_choice y barberos del enterprise owner
+    // Si tiene eleccion de profesional activa, incluir lista de profesionales con sus horarios
+    // Para sucursales, heredar allow_barber_choice y profesionales del enterprise owner
     const barberShopId = await barberOwnerId(pool, shopData);
     if (!shopData.allow_barber_choice && shopData.is_branch && shopData.parent_enterprise_id) {
       const ownerChoice = await pool.query(
@@ -307,7 +307,7 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
       const todayB = shopDate(await getShopTz(shopData.id));
       barbers = barbersQ.rows.map(b => ({ ...b, date_overrides: barberDateOverrides(b.id, shopData, todayB) }));
     }
-    // Fechas en que algún barbero tiene horario especial (la página las habilita aunque el local cierre ese día)
+    // Fechas en que algún profesional tiene horario especial (la página las habilita aunque el local cierre ese día)
     shopData.barber_special_dates = Object.keys(parseJ(shopData.barber_special_hours) || {});
     delete shopData.barber_closed_days; delete shopData.barber_special_hours;
 
@@ -325,12 +325,12 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
       }
     }
 
-    // Bonus de puntos por elegir "cualquier profesional" (solo si el cliente puede elegir barbero)
+    // Bonus de puntos por elegir "cualquier profesional" (solo si el cliente puede elegir profesional)
     try {
       const cfg = await require('../services/anyBarberBonus').getBonusConfig(shopData.id);
       shopData.any_barber_bonus_pct = (cfg.enabled && shopData.allow_barber_choice && barbers && barbers.length > 1) ? cfg.pct : 0;
     } catch (_) { shopData.any_barber_bonus_pct = 0; }
-    // Botón "Ver mis puntos": solo si la barbería tiene premios cargados en su tienda
+    // Botón "Ver mis puntos": solo si el negocio tiene premios cargados en su tienda
     const pts = await pool.query('SELECT EXISTS (SELECT 1 FROM points_store WHERE shop_id=$1 AND active=TRUE) AS on', [shopData.id]).catch(() => ({ rows: [{}] }));
     shopData.points_enabled = !!pts.rows[0].on;
     // Categorías (separadores y colores en la página; qué profesionales atienden cada una)
@@ -342,7 +342,7 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
   }
 });
 
-// GET /api/booking/:slug/team — lista pública de barberos con sus fotos
+// GET /api/booking/:slug/team — lista pública de profesionales con sus fotos
 router.get('/:slug/team', publicGetLimiter, async (req, res) => {
   try {
     const shop = await pool.query(
@@ -350,7 +350,7 @@ router.get('/:slug/team', publicGetLimiter, async (req, res) => {
          FROM shops WHERE booking_slug=$1`,
       [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopData = shop.rows[0];
     const barberShopId = await barberOwnerId(pool, shopData);
     const q = await pool.query(
@@ -373,7 +373,7 @@ router.get('/:slug/member-verify', publicGetLimiter, async (req, res) => {
 
   try {
     const shop = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopId = shop.rows[0].id;
 
     const key = phoneKey(phone);
@@ -392,7 +392,7 @@ router.get('/:slug/member-verify', publicGetLimiter, async (req, res) => {
       [shopId, clientData.id]
     );
     if (!memQ.rows.length) {
-      return res.status(404).json({ error: 'No tenés una membresía activa en esta barbería' });
+      return res.status(404).json({ error: 'No tenés una membresía activa en este negocio' });
     }
     const mem = memQ.rows[0];
 
@@ -411,10 +411,10 @@ router.get('/:slug/available', publicGetLimiter, (req, res) => availableHandler(
 async function availableHandler(req, res) {
   const { date } = req.query;
   let serviceIds = requestedServiceIds(req.query);
-  // Si el cliente ya eligió con quién atenderse, solo los horarios de ese barbero
+  // Si el cliente ya eligió con quién atenderse, solo los horarios de ese profesional
   let onlyBarberId = parseInt(req.query.barber_id) || null;
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha requerida' });
-  // Reagendar (?turno=<link del cliente>): mismos servicios y mismo barbero del turno, y el propio
+  // Reagendar (?turno=<link del cliente>): mismos servicios y mismo profesional del turno, y el propio
   // turno no cuenta como ocupado (así puede moverlo a un horario que se pisa con el actual)
   let excludeId = null, excludeIds = [];
   if (req.query.turno) {
@@ -437,7 +437,7 @@ async function availableHandler(req, res) {
       'SELECT id FROM shops WHERE booking_slug = $1',
       [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopId = shop.rows[0].id;
     // "Hoy" y "ahora" según la zona horaria del local
     const tz = await getShopTz(shopId);
@@ -473,7 +473,7 @@ async function availableHandler(req, res) {
         const shopRow = shopFull.rows[0];
         const barberShopId = await barberOwnerId(pool, { id: shopId, is_branch: shopRow.is_branch, parent_enterprise_id: shopRow.parent_enterprise_id });
         const ctx = await chainContext(pool, { shopId, barberShopId, date, excludeIds });
-        if (onlyBarberId && !ctx.barbers.some(b => b.id === onlyBarberId)) return res.status(400).json({ error: 'Barbero inválido' });
+        if (onlyBarberId && !ctx.barbers.some(b => b.id === onlyBarberId)) return res.status(400).json({ error: 'Profesional inválido' });
         const nowM = date === todayLocal ? toMin(shopTime(tz)) : -1;
         const slots = [];
         let planAt = null;
@@ -511,7 +511,7 @@ async function availableHandler(req, res) {
       if (!daySchedule || !daySchedule.active) {
         if (!barberExtra.length) return res.json({ slots: [], duration, closed: true });
         workRanges = [];
-        onlySpecialBarbers = true; // el local cierra: solo atienden los barberos con horario especial
+        onlySpecialBarbers = true; // el local cierra: solo atienden los profesionales con horario especial
       } else {
       // Normalizar: formato viejo {start, end} → nuevo {ranges:[...]}
       const ranges = daySchedule.ranges && Array.isArray(daySchedule.ranges)
@@ -524,12 +524,12 @@ async function availableHandler(req, res) {
       });
       }
     }
-    // Un barbero con horario especial ese día puede atender fuera del horario del local
+    // Un profesional con horario especial ese día puede atender fuera del horario del local
     // (los demás siguen limitados al horario del local)
     const shopOwnRanges = workRanges;
     workRanges = workRanges.concat(barberExtra);
 
-    // Cargar barberos (para cálculo de disponibilidad por barbero)
+    // Cargar profesionales (para cálculo de disponibilidad por profesional)
     const shopRow = shopFull.rows[0];
     let allowBarberChoice = shopRow.allow_barber_choice;
     const barberShopId = await barberOwnerId(pool, { id: shopId, is_branch: shopRow.is_branch, parent_enterprise_id: shopRow.parent_enterprise_id });
@@ -540,22 +540,22 @@ async function availableHandler(req, res) {
 
     let barberMap = null; // { barberId -> [occupiedRanges] }
     let unassignedRanges = [];
-    // Con barberos, la disponibilidad es por barbero aunque el cliente no pueda elegir:
-    // cada barbero libre puede tomar un turno en el mismo horario (antes era 1 por horario en todo el local)
+    // Con profesionales, la disponibilidad es por profesional aunque el cliente no pueda elegir:
+    // cada profesional libre puede tomar un turno en el mismo horario (antes era 1 por horario en todo el local)
     {
       const barbersQ = await pool.query(
         'SELECT id, barber_schedule FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE',
         [barberShopId]
       );
       if (barbersQ.rows.length) {
-        // Solo barberos que trabajan este día/hora (se filtrará por slot abajo)
+        // Solo profesionales que trabajan este día/hora (se filtrará por slot abajo)
         const DAY_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
         const bsDayKey = DAY_KEYS[dayOfWeek];
 
         barberMap = {};
-        // El barbero elegido tiene que ser de este local; si no trabaja ese día, no hay horarios
+        // El profesional elegido tiene que ser de este local; si no trabaja ese día, no hay horarios
         if (onlyBarberId && !barbersQ.rows.some(b => b.id === onlyBarberId)) {
-          return res.status(400).json({ error: 'Barbero inválido' });
+          return res.status(400).json({ error: 'Profesional inválido' });
         }
         for (const b of barbersQ.rows) {
           // Su horario de ese día (semanal, o el día libre / horario especial que le cargó el dueño)
@@ -566,7 +566,7 @@ async function availableHandler(req, res) {
         }
 
         if (Object.keys(barberMap).length > 0) {
-          // Turnos ocupados por barbero ese día
+          // Turnos ocupados por profesional ese día
           const occupiedByBarber = await pool.query(
             `SELECT barber_id, time_start, time_end FROM appointments
              WHERE shop_id=$1 AND date=$2 AND barber_id IS NOT NULL AND id IS DISTINCT FROM $3::int
@@ -574,7 +574,7 @@ async function availableHandler(req, res) {
                AND NOT (status = 'waiting_sena' AND sena_expires_at IS NOT NULL AND sena_expires_at < NOW())`,
             [shopId, date, excludeId]
           );
-          // Turnos sin barbero asignado (p.ej. los atiende el dueño): ocupan un lugar cada uno
+          // Turnos sin profesional asignado (p.ej. los atiende el dueño): ocupan un lugar cada uno
           const unassignedQ = await pool.query(
             `SELECT time_start, time_end FROM appointments
              WHERE shop_id=$1 AND date=$2 AND barber_id IS NULL AND id IS DISTINCT FROM $3::int
@@ -596,9 +596,9 @@ async function availableHandler(req, res) {
             barberMap[a.barber_id].ranges.push({ from: sh * 60 + sm, to: endMin > 0 ? endMin : sh * 60 + sm + 30 });
           }
         } else if (onlyBarberId) {
-          return res.json({ slots: [], duration, barber_off: true }); // ese barbero no trabaja este día
+          return res.json({ slots: [], duration, barber_off: true }); // ese profesional no trabaja este día
         } else {
-          barberMap = null; // sin barberos disponibles este día → usar lógica normal
+          barberMap = null; // sin profesionales disponibles este día → usar lógica normal
         }
         if (onlyBarberId && barberMap && !barberMap[onlyBarberId]) {
           return res.json({ slots: [], duration, barber_off: true });
@@ -641,20 +641,20 @@ async function availableHandler(req, res) {
 
       let available;
       if (barberMap) {
-        // Con barberos: slot disponible si al menos 1 barbero que trabaja ese horario tiene el slot libre
+        // Con profesionales: slot disponible si al menos 1 profesional que trabaja ese horario tiene el slot libre
         const DAY_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
         const bsDayKey = DAY_KEYS[dayOfWeek];
         const slotHH = String(Math.floor(t / 60)).padStart(2, '0');
         const slotMM = String(t % 60).padStart(2, '0');
         const slotTime = `${slotHH}:${slotMM}`;
         const isFree = (b) => {
-          // El barbero trabaja en ese horario y el servicio termina antes de que se vaya
+          // El profesional trabaja en ese horario y el servicio termina antes de que se vaya
           if (!barberFreeAt(b.dayRanges, t, t + duration)) return false;
           return !b.ranges.some(o => t < o.to && t + duration > o.from);
         };
         const freeCount = Object.values(barberMap).filter(isFree).length;
         const unassignedHere = unassignedRanges.filter(o => t < o.to && t + duration > o.from).length;
-        // Con barbero elegido: él tiene que estar libre (y quedar lugar para los turnos sin barbero)
+        // Con profesional elegido: él tiene que estar libre (y quedar lugar para los turnos sin profesional)
         available = freeCount > unassignedHere && (!onlyBarberId || isFree(barberMap[onlyBarberId]));
       } else {
         available = !occupiedRanges.some(o => t < o.to && t + duration > o.from);
@@ -674,13 +674,13 @@ async function availableHandler(req, res) {
 }
 
 // GET /api/booking/:slug/barber-busy?date=YYYY-MM-DD&time=HH:MM&duration=30
-// Devuelve los IDs de barberos que ya tienen turno en ese slot
+// Devuelve los IDs de profesionales que ya tienen turno en ese slot
 router.get('/:slug/barber-busy', publicGetLimiter, async (req, res) => {
   const { date, time, duration } = req.query;
   if (!date || !time) return res.status(400).json({ error: 'Faltan parámetros' });
   try {
     const shop = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopId = shop.rows[0].id;
 
     const dur = parseInt(duration) || 30;
@@ -705,13 +705,13 @@ router.get('/:slug/barber-busy', publicGetLimiter, async (req, res) => {
 });
 
 // GET /api/booking/:slug/barber-counts?date=YYYY-MM-DD
-// Devuelve cuántos turnos tiene cada barbero ese día (para elegir el menos cargado)
+// Devuelve cuántos turnos tiene cada profesional ese día (para elegir el menos cargado)
 router.get('/:slug/barber-counts', publicGetLimiter, async (req, res) => {
   const { date } = req.query;
   if (!date) return res.status(400).json({ error: 'Falta date' });
   try {
     const shop = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopId = shop.rows[0].id;
     const result = await pool.query(
       `SELECT barber_id, COUNT(*) as count FROM appointments
@@ -797,10 +797,10 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
          AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`,
       [req.params.slug]
     );
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     if (!(await shopHasAccess(shop.rows[0].id))) return res.status(403).json({ error: INACTIVE_MSG, code: 'SHOP_INACTIVE' });
     const shopData = shop.rows[0];
-    // Sucursal: hereda la elección de barbero del dueño enterprise (igual que la página de reserva)
+    // Sucursal: hereda la elección de profesional del dueño enterprise (igual que la página de reserva)
     if (!shopData.allow_barber_choice && shopData.is_branch && shopData.parent_enterprise_id) {
       const oc = await pool.query('SELECT allow_barber_choice FROM shops WHERE id=$1', [shopData.parent_enterprise_id]);
       if (oc.rows[0]?.allow_barber_choice) shopData.allow_barber_choice = true;
@@ -844,7 +844,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
     if (shopData.closed_days) {
       const closedDays = (() => { try { return JSON.parse(shopData.closed_days); } catch { return []; } })();
       if (closedDays.includes(date)) {
-        return res.status(400).json({ error: 'La barbería no atiende ese día (día no laborable).' });
+        return res.status(400).json({ error: 'El negocio no atiende ese día (día no laborable).' });
       }
     }
 
@@ -854,7 +854,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       const dayNames = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
       const dayKey = dayNames[new Date(date + 'T12:00:00').getDay()];
       if (!schedule[dayKey]?.active) {
-        return res.status(400).json({ error: 'La barbería no atiende ese día.' });
+        return res.status(400).json({ error: 'El negocio no atiende ese día.' });
       }
     }
 
@@ -898,7 +898,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
 
     // Resolver servicios: un solo turno con los nombres unidos ("Corte + Barba"), precios, costos y duraciones sumados
     let svcName = null, svcPrice = 0, svcCost = 0, duration = 30;
-    let svcCommissionPct = null; // comisión custom del servicio (null = usar la del barbero)
+    let svcCommissionPct = null; // comisión custom del servicio (null = usar la del profesional)
     const svcRows = await loadShopServices(pool, serviceIds, shopData.id);
     if (svcRows.length) {
       svcName  = svcRows.map(x => x.name).join(' + ');
@@ -909,7 +909,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
         svcCommissionPct = parseInt(svcRows[0].commission_pct);
       }
     }
-    // Con varios servicios, la comisión se pondera por precio: cada servicio usa la suya o, si no tiene, la del barbero
+    // Con varios servicios, la comisión se pondera por precio: cada servicio usa la suya o, si no tiene, la del profesional
     const blendCommission = (barberPct) => {
       if (svcRows.length < 2 || !svcRows.some(x => x.commission_pct !== null && x.commission_pct !== undefined)) return null;
       const total = svcRows.reduce((t, x) => t + (parseFloat(x.price) || 0), 0);
@@ -971,9 +971,9 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       await pgClient.query('SELECT pg_advisory_xact_lock($1, $2)', [shopData.id, dateHash]);
 
       // Verificar que el slot sigue disponible (dentro de la transacción con lock)
-      // Si se eligió un barbero específico, solo verificar conflicto para ese barbero
-      // "Cualquier profesional" con barberos en el local: el choque se revisa por barbero más abajo
-      // (antes un solo barbero ocupado bloqueaba el horario aunque otros estuvieran libres)
+      // Si se eligió un profesional específico, solo verificar conflicto para ese profesional
+      // "Cualquier profesional" con profesionales en el local: el choque se revisa por profesional más abajo
+      // (antes un solo profesional ocupado bloqueaba el horario aunque otros estuvieran libres)
       const wantsAny = !chosen_barber_id || anyBarber;
       let skipGlobalConflict = false;
       if (wantsAny) {
@@ -1040,7 +1040,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
         }
       }
 
-      // Asignar barbero
+      // Asignar profesional
       let assignedBarberId = null;
       let assignedBarberCommission = 0;
       if (useChain) {
@@ -1068,16 +1068,16 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
         svcCommissionPct = null;
       }
       if (!useChain) try {
-        // Barberos de la sucursal (o del enterprise si la sucursal no tiene propios)
+        // Profesionales de la sucursal (o del enterprise si la sucursal no tiene propios)
         const barberShopId = await barberOwnerId(pgClient, shopData);
 
         if (chosen_barber_id && shopData.allow_barber_choice && !anyBarber) {
-          // Elección manual: validar que el barbero trabaja en esa fecha/hora
+          // Elección manual: validar que el profesional trabaja en esa fecha/hora
           const chosenId = parseInt(chosen_barber_id);
           if (Number.isNaN(chosenId)) {
             await pgClient.query('ROLLBACK');
             pgClient.release();
-            return res.status(400).json({ error: 'ID de barbero inválido' });
+            return res.status(400).json({ error: 'ID de profesional inválido' });
           }
           const barberData = await pgClient.query(
             'SELECT id, barber_commission_pct, barber_schedule FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
@@ -1086,19 +1086,19 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
           if (!barberData.rows.length) {
             await pgClient.query('ROLLBACK');
             pgClient.release();
-            return res.status(400).json({ error: 'Barbero no encontrado' });
+            return res.status(400).json({ error: 'Profesional no encontrado' });
           }
           const chosenBarber = barberData.rows[0];
           if (!barberFreeAt(barberDayRanges(chosenBarber, date, shopData) ?? (shopDayRanges(shopData.schedule, date, shopData.special_hours) || []), toMin(time_start), toMin(time_end))
               || (shopClosedByWeek(shopData, date) && !hasBarberSpecial(shopData, chosenBarber.id, date))) {
             await pgClient.query('ROLLBACK');
             pgClient.release();
-            return res.status(400).json({ error: 'El barbero seleccionado no trabaja en esa fecha/horario' });
+            return res.status(400).json({ error: 'El profesional seleccionado no trabaja en esa fecha/horario' });
           }
           assignedBarberId = chosenId;
           assignedBarberCommission = parseInt(chosenBarber.barber_commission_pct) || 50;
         } else {
-          // Auto-assign: solo barberos que trabajan en esa fecha/hora Y están libres en ese slot
+          // Auto-assign: solo profesionales que trabajan en esa fecha/hora Y están libres en ese slot
           const barbers = await pgClient.query(
             'SELECT id, barber_commission_pct, barber_schedule FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE',
             [barberShopId]
@@ -1131,9 +1131,9 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
             if (freeBarbers.length <= unassignedQ.rows[0].n) {
               await pgClient.query('ROLLBACK');
               pgClient.release();
-              return res.status(409).json({ error: 'Ningún barbero está libre en ese horario. Elegí otro.' });
+              return res.status(409).json({ error: 'Ningún profesional está libre en ese horario. Elegí otro.' });
             }
-            // El barbero libre con menos trabajo ese día (sin contar cancelados / no vino).
+            // El profesional libre con menos trabajo ese día (sin contar cancelados / no vino).
             // Empate: el que tiene menos en la semana; si siguen empatados, al azar (no siempre el mismo).
             const counts = await pgClient.query(
               `SELECT barber_id,
@@ -1162,14 +1162,14 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
         }
       } catch(e) { console.error('autoAssign booking error:', e.message); }
 
-      // Sin choque global ("cualquiera" con barberos), el turno tiene que quedar con un barbero libre
+      // Sin choque global ("cualquiera" con profesionales), el turno tiene que quedar con un profesional libre
       if (skipGlobalConflict && !assignedBarberId && !useChain) {
         await pgClient.query('ROLLBACK');
         pgClient.release();
         return res.status(409).json({ error: 'Ningún profesional está libre en ese horario. Elegí otro.' });
       }
 
-      // Prioridad comisión: servicio custom > barbero > 0 (sin barbero asignado)
+      // Prioridad comisión: servicio custom > profesional > 0 (sin profesional asignado)
       if (assignedBarberId && svcCommissionPct !== null) {
         assignedBarberCommission = svcCommissionPct;
       }
@@ -1183,7 +1183,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
         `INSERT INTO appointments
            (shop_id, client_id, client_name, service_id, service_name, price, cost, date, time_start, time_end, status, redeem_info, barber_id, commission_pct, member_booking, membership_id, payment_method, sena_amount, sena_status, sena_expires_at, barber_name)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-                 (SELECT name FROM shops WHERE id = $13::int))   -- nombre del barbero asignado (antes quedaba vacío)
+                 (SELECT name FROM shops WHERE id = $13::int))   -- nombre del profesional asignado (antes quedaba vacío)
          RETURNING *`,
         [shopData.id, clientId, client_name.trim(), useChain ? chainPlan[0].seg.services[0].id : (service_id||null), svcName,
          svcPrice, svcCost, date, time_start, time_end, apptStatus, redeemInfo,
@@ -1263,7 +1263,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       });
     } catch(sseErr) { console.warn('[booking] sse err:', sseErr.message); }
 
-    // Notificación in-app: dueño + barbero asignado (si hay)
+    // Notificación in-app: dueño + profesional asignado (si hay)
     try {
       const notif = require('../services/notifications');
       const recipients = [shopData.id];
@@ -1321,12 +1321,12 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       // Notificaciones por WhatsApp en segundo plano: con el ritmo anti-baneo cada envío
       // espera su turno, y el cliente que reserva no tiene que esperarlo.
       (async () => {
-      // Notificar al barbero
+      // Notificar al profesional
       if (shopData.phone) {
         const msg = `🔔 *Nueva reserva online*\n\n👤 ${client_name}${client_phone ? '\n📱 ' + client_phone : ''}\n✂️ ${svcName || 'Sin servicio'}\n📅 ${dateFormatted} a las *${time_start}*`;
         // Apagado por defecto: suele ser el mismo número conectado (mensaje a sí mismo) y la reserva
         // ya llega como notificación en FILO. Se puede activar en Configuración → WhatsApp.
-        try { await wpp.sendText(wppShopId, shopData.phone, msg, { category: 'owner_notice' }); } catch(e) { if (e.code !== 'AUTO_DISABLED') console.error('Error notificando al barbero:', e.message); }
+        try { await wpp.sendText(wppShopId, shopData.phone, msg, { category: 'owner_notice' }); } catch(e) { if (e.code !== 'AUTO_DISABLED') console.error('Error notificando al profesional:', e.message); }
       }
       // Notificar al cliente que su reserva fue recibida
       if (client_phone) {
@@ -1446,7 +1446,7 @@ router.post('/:slug/turno/:token/cancel', reserveRateLimit, async (req, res) => 
       }
     } catch (e) { console.error('[booking cancel] devolución de canje:', e.message); }
 
-    // Avisar al local y al barbero
+    // Avisar al local y al profesional
     try {
       require('../services/sse').emitWithParent(appt.shop_id, appt.parent_enterprise_id, 'appointment.updated', {
         id: appt.id, shop_id: appt.shop_id, status: 'cancelled', date: appt.date, time_start: appt.time_start, barber_id: appt.barber_id,
@@ -1490,7 +1490,7 @@ router.get('/:slug/mis-turnos', myTurnsRateLimit, async (req, res) => {
     const key = phoneKey(req.query.phone);
     if (!key) return res.status(400).json({ error: 'Ingresá un número de WhatsApp válido' });
     const shop = await pool.query('SELECT id FROM shops WHERE booking_slug=$1', [req.params.slug]);
-    if (!shop.rows.length) return res.status(404).json({ error: 'Barbería no encontrada' });
+    if (!shop.rows.length) return res.status(404).json({ error: 'Negocio no encontrada' });
     const shopId = shop.rows[0].id;
     const today = shopDate(await getShopTz(shopId));
     const q = await pool.query(

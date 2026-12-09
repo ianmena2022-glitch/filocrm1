@@ -4,13 +4,13 @@ const auth   = require('../middleware/auth');
 const { getShopTz, shopDate } = require('../db/shopTz');
 const crypto = require('crypto');
 
-// Middleware: solo dueños (no barberos)
+// Middleware: solo dueños (no profesionales)
 function ownerOnly(req, res, next) {
   if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede hacer esto' });
   next();
 }
 
-// GET /api/barbers — listar barberos del equipo
+// GET /api/barbers — listar profesionales del equipo
 router.get('/', auth, ownerOnly, async (req, res) => {
   try {
     const result = await pool.query(
@@ -30,13 +30,13 @@ router.get('/', auth, ownerOnly, async (req, res) => {
 router.post('/invite', auth, ownerOnly, async (req, res) => {
   const { barber_name } = req.body;
 
-  // Starter solo permite 1 barbero; staff y enterprise sin límite
+  // Starter solo permite 1 profesional; staff y enterprise sin límite
   const shopRes = await pool.query('SELECT filo_plan FROM shops WHERE id=$1', [req.shopId]);
   const plan = shopRes.rows[0]?.filo_plan || 'staff';
   if (plan === 'starter') {
     const countRes = await pool.query('SELECT COUNT(*) FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE', [req.shopId]);
     if (parseInt(countRes.rows[0].count) >= 1) {
-      return res.status(400).json({ error: 'El plan Starter permite 1 barbero. Actualizá tu plan para agregar más.' });
+      return res.status(400).json({ error: 'El plan Starter permite 1 profesional. Actualizá tu plan para agregar más.' });
     }
   }
 
@@ -55,7 +55,7 @@ router.post('/invite', auth, ownerOnly, async (req, res) => {
   }
 });
 
-// PUT /api/barbers/:id — editar barbero (comisión, color, horarios)
+// PUT /api/barbers/:id — editar profesional (comisión, color, horarios)
 router.put('/:id', auth, ownerOnly, async (req, res) => {
   const { barber_commission_pct, product_sale_commission_pct, barber_color, name, barber_schedule } = req.body;
   try {
@@ -90,14 +90,14 @@ router.put('/:id', auth, ownerOnly, async (req, res) => {
         prodCommPct !== undefined ? prodCommPct : null // $9
       ]
     );
-    if (!result.rows.length) return res.status(404).json({ error: 'Barbero no encontrado' });
+    if (!result.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
     res.json(result.rows[0]);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
-// DELETE /api/barbers/:id — eliminar barbero del equipo
+// DELETE /api/barbers/:id — eliminar profesional del equipo
 // Mantiene is_barber=TRUE para que el login lo detecte como huérfano
 // (evita que caiga en flujo de shop normal + paywall) y para que un futuro
 // invite lo pueda re-vincular preservando su historia.
@@ -107,7 +107,7 @@ router.delete('/:id', auth, ownerOnly, async (req, res) => {
       'UPDATE shops SET parent_shop_id=NULL WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE RETURNING id',
       [req.params.id, req.shopId]
     );
-    if (!result.rows.length) return res.status(404).json({ error: 'Barbero no encontrado' });
+    if (!result.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -147,13 +147,13 @@ ORDER BY s.name`,
   }
 });
 
-// POST /api/barbers/assign — asignar turno al barbero con menos turnos hoy
+// POST /api/barbers/assign — asignar turno al profesional con menos turnos hoy
 router.post('/assign', auth, async (req, res) => {
   const { appointment_id } = req.body;
   const ownerShopId = req.isBarber ? req.parentShopId : req.shopId;
 
   try {
-    // Obtener barbero con menos turnos hoy
+    // Obtener profesional con menos turnos hoy
     const result = await pool.query(
       `SELECT s.id, s.name,
          COUNT(a.id) FILTER (WHERE a.date = CURRENT_DATE AND a.status NOT IN ('cancelled','noshow')) AS turnos_hoy
@@ -166,7 +166,7 @@ router.post('/assign', auth, async (req, res) => {
       [ownerShopId]
     );
 
-    if (!result.rows.length) return res.status(404).json({ error: 'No hay barberos disponibles' });
+    if (!result.rows.length) return res.status(404).json({ error: 'No hay profesionales disponibles' });
     const barber = result.rows[0];
 
     const upd = await pool.query(
@@ -183,7 +183,7 @@ router.post('/assign', auth, async (req, res) => {
   }
 });
 
-// GET /api/barbers/parent-config — config de la cuenta principal (para barberos)
+// GET /api/barbers/parent-config — config de la cuenta principal (para profesionales)
 router.get('/parent-config', auth, async (req, res) => {
   try {
     const parentId = req.parentShopId || req.shopId;
@@ -193,7 +193,7 @@ router.get('/parent-config', auth, async (req, res) => {
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Shop no encontrado' });
     const out = { ...result.rows[0] };
-    // Comisión actual del barbero (el dueño la puede cambiar después de que el barbero entró)
+    // Comisión actual del profesional (el dueño la puede cambiar después de que el profesional entró)
     if (req.isBarber) {
       const b = (await pool.query(
         'SELECT barber_commission_pct, product_sale_commission_pct FROM shops WHERE id=$1', [req.shopId]
@@ -209,9 +209,9 @@ router.get('/parent-config', auth, async (req, res) => {
   }
 });
 
-// GET /api/barbers/my-pending — pendiente a cobrar del barbero logueado
+// GET /api/barbers/my-pending — pendiente a cobrar del profesional logueado
 router.get('/my-pending', auth, async (req, res) => {
-  if (!req.isBarber || !req.parentShopId) return res.status(403).json({ error: 'Solo barberos' });
+  if (!req.isBarber || !req.parentShopId) return res.status(403).json({ error: 'Solo profesionales' });
   const barberId = req.shopId;
   const shopId   = req.parentShopId;
   try {
@@ -268,7 +268,7 @@ router.get('/:id/pending-settlement', auth, ownerOnly, async (req, res) => {
       'SELECT id, name, barber_commission_pct FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
       [req.params.id, req.shopId]
     );
-    if (!barberQ.rows.length) return res.status(404).json({ error: 'Barbero no encontrado' });
+    if (!barberQ.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
     const barber = barberQ.rows[0];
 
     const appts = await pool.query(
@@ -325,7 +325,7 @@ router.get('/:id/pending-settlement', auth, ownerOnly, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// POST /api/barbers/:id/bonus — agregar un bonus 100% al barbero (sin comisión)
+// POST /api/barbers/:id/bonus — agregar un bonus 100% al profesional (sin comisión)
 router.post('/:id/bonus', auth, ownerOnly, async (req, res) => {
   const { amount, note } = req.body;
   const amt = parseFloat(amount);
@@ -335,14 +335,14 @@ router.post('/:id/bonus', auth, ownerOnly, async (req, res) => {
       'SELECT id, name FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
       [req.params.id, req.shopId]
     );
-    if (!barberQ.rows.length) return res.status(404).json({ error: 'Barbero no encontrado' });
+    if (!barberQ.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
 
     const result = await pool.query(
       `INSERT INTO barber_bonuses (shop_id, barber_id, amount, note)
        VALUES ($1,$2,$3,$4) RETURNING *`,
       [req.shopId, req.params.id, amt, (note || '').trim() || null]
     );
-    console.log(`[BONUS] +$${amt} a barbero ${barberQ.rows[0].name} (${req.params.id})`);
+    console.log(`[BONUS] +$${amt} a profesional ${barberQ.rows[0].name} (${req.params.id})`);
     res.status(201).json(result.rows[0]);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -359,7 +359,7 @@ router.delete('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
       [req.params.bonusId, req.params.id, req.shopId]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Bonus no encontrado o ya fue liquidado' });
-    console.log(`[BONUS] eliminado bonus ${req.params.bonusId} de barbero ${req.params.id}`);
+    console.log(`[BONUS] eliminado bonus ${req.params.bonusId} de profesional ${req.params.id}`);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -390,7 +390,7 @@ router.put('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
 // expense rows separados por método (así la caja aggrega bien por método).
 router.post('/:id/settle', auth, ownerOnly, async (req, res) => {
   const { notes, payout_splits } = req.body;
-  // Todo en una transacción con candado por barbero: si se liquida desde dos lugares a la vez
+  // Todo en una transacción con candado por profesional: si se liquida desde dos lugares a la vez
   // (o algo falla a mitad de camino) no quedan liquidaciones dobles ni turnos a medio marcar.
   const expDate = shopDate(await getShopTz(req.shopId)); // antes de abrir la transacción
   const db = await pool.connect();
@@ -403,7 +403,7 @@ router.post('/:id/settle', auth, ownerOnly, async (req, res) => {
       'SELECT id, name, barber_commission_pct FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
       [req.params.id, req.shopId]
     );
-    if (!barberQ.rows.length) return fail(404, { error: 'Barbero no encontrado' });
+    if (!barberQ.rows.length) return fail(404, { error: 'Profesional no encontrado' });
     const barber = barberQ.rows[0];
 
     const appts = await db.query(

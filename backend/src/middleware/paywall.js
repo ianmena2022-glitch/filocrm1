@@ -43,7 +43,7 @@ module.exports = async function paywall(req, res, next) {
   try {
     const jwt = require('jsonwebtoken');
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    // Quién paga: el barbero hereda del local; la sucursal, del dueño enterprise.
+    // Quién paga: el profesional hereda del local; la sucursal, del dueño enterprise.
     // (Antes las cuentas enterprise y sus sucursales pasaban siempre, aunque no pagaran.)
     const SQL = 'SELECT id, subscription_status, trial_ends_at, is_test, plan, is_branch, parent_enterprise_id FROM shops WHERE id=$1';
     let result = await pool.query(SQL, [payload.parentShopId || payload.shopId]);
