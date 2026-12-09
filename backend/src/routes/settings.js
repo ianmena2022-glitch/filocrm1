@@ -380,17 +380,119 @@ function parseSvcCommission(raw) {
   return Math.min(100, Math.max(0, n));
 }
 
+// ── CATEGORÍAS DE SERVICIOS ──
+// Cada categoría: nombre, color, horario semanal (null = el del negocio) y profesionales (vacío = todos).
+// "General" (los servicios sin categoría) guarda lo suyo en shops.general_category.
+const CAT_DAYS = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+function cleanCategory(body) {
+  const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
+  const name = String(body.name || '').trim().slice(0, 60);
+  const color = /^#[0-9a-fA-F]{6}$/.test(String(body.color || '')) ? body.color : '#FFD100';
+  let schedule = null;
+  if (body.schedule && typeof body.schedule === 'object') {
+    schedule = {};
+    for (const d of CAT_DAYS) {
+      const day = body.schedule[d] || {};
+      const ranges = (Array.isArray(day.ranges) ? day.ranges : []).filter(r => r && hhmm(r.start) && hhmm(r.end) && r.end > r.start).slice(0, 4).map(r => ({ start: r.start, end: r.end }));
+      schedule[d] = { active: !!day.active && ranges.length > 0, ranges: ranges.length ? ranges : [{ start: '09:00', end: '18:00' }] };
+    }
+  }
+  const barber_ids = Array.isArray(body.barber_ids) ? [...new Set(body.barber_ids.map(n => parseInt(n)).filter(n => n > 0))].slice(0, 200) : [];
+  return { name, color, schedule, barber_ids };
+}
+async function validBarberIds(shopId, ids) {
+  if (!ids.length) return [];
+  const me = await pool.query('SELECT parent_enterprise_id FROM shops WHERE id=$1', [shopId]);
+  const owners = [shopId, me.rows[0] && me.rows[0].parent_enterprise_id].filter(Boolean);
+  const q = await pool.query('SELECT id FROM shops WHERE is_barber=TRUE AND parent_shop_id = ANY($1::int[]) AND id = ANY($2::int[])', [owners, ids]);
+  return q.rows.map(r => r.id);
+}
+
+router.get('/categories', auth, async (req, res) => {
+  try {
+    const shopId = req.parentShopId || req.shopId;
+    const [cats, sh] = await Promise.all([
+      pool.query('SELECT id, name, color, schedule, barber_ids, sort_order FROM service_categories WHERE shop_id=$1 AND active=TRUE ORDER BY sort_order NULLS LAST, id', [shopId]),
+      pool.query('SELECT general_category FROM shops WHERE id=$1', [shopId]),
+    ]);
+    const g = sh.rows[0] && sh.rows[0].general_category || {};
+    res.json({
+      general: { id: null, name: g.name || 'General', color: g.color || '#FFD100', schedule: g.schedule || null, barber_ids: g.barber_ids || [] },
+      categories: cats.rows.map(c => ({ ...c, barber_ids: c.barber_ids || [] })),
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/categories', auth, ownerOnly, async (req, res) => {
+  const c = cleanCategory(req.body || {});
+  if (!c.name) return res.status(400).json({ error: 'Poné un nombre para la categoría' });
+  try {
+    const n = await pool.query('SELECT COUNT(*)::int AS n FROM service_categories WHERE shop_id=$1 AND active=TRUE', [req.shopId]);
+    if (n.rows[0].n >= 30) return res.status(400).json({ error: 'Llegaste al máximo de categorías' });
+    const ids = await validBarberIds(req.shopId, c.barber_ids);
+    const r = await pool.query(
+      `INSERT INTO service_categories (shop_id, name, color, schedule, barber_ids, sort_order)
+       VALUES ($1,$2,$3,$4::jsonb,$5::int[], (SELECT COALESCE(MAX(sort_order),0)+1 FROM service_categories WHERE shop_id=$1)) RETURNING *`,
+      [req.shopId, c.name, c.color, c.schedule ? JSON.stringify(c.schedule) : null, ids]);
+    res.status(201).json(r.rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// PUT /api/settings/categories/general — nombre, color, horario y profesionales de "General"
+router.put('/categories/general', auth, ownerOnly, async (req, res) => {
+  const c = cleanCategory(req.body || {});
+  try {
+    const ids = await validBarberIds(req.shopId, c.barber_ids);
+    const g = { name: c.name || 'General', color: c.color, schedule: c.schedule, barber_ids: ids };
+    await pool.query('UPDATE shops SET general_category=$1::jsonb WHERE id=$2', [JSON.stringify(g), req.shopId]);
+    res.json({ ok: true, general: { id: null, ...g } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/categories/:id', auth, ownerOnly, async (req, res) => {
+  const c = cleanCategory(req.body || {});
+  if (!c.name) return res.status(400).json({ error: 'Poné un nombre para la categoría' });
+  try {
+    const ids = await validBarberIds(req.shopId, c.barber_ids);
+    const r = await pool.query(
+      `UPDATE service_categories SET name=$1, color=$2, schedule=$3::jsonb, barber_ids=$4::int[]
+        WHERE id=$5 AND shop_id=$6 AND active=TRUE RETURNING *`,
+      [c.name, c.color, c.schedule ? JSON.stringify(c.schedule) : null, ids, parseInt(req.params.id), req.shopId]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Categoría no encontrada' });
+    res.json(r.rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Borrar una categoría: sus servicios pasan a "General"
+router.delete('/categories/:id', auth, ownerOnly, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const r = await pool.query('UPDATE service_categories SET active=FALSE WHERE id=$1 AND shop_id=$2 RETURNING id', [id, req.shopId]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Categoría no encontrada' });
+    await pool.query('UPDATE services SET category_id=NULL WHERE category_id=$1 AND shop_id=$2', [id, req.shopId]);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Categoría de un servicio: solo una del propio negocio (null = General)
+async function cleanCategoryId(shopId, raw) {
+  const id = parseInt(raw);
+  if (!(id > 0)) return null;
+  const q = await pool.query('SELECT id FROM service_categories WHERE id=$1 AND shop_id=$2 AND active=TRUE', [id, shopId]);
+  return q.rows.length ? id : null;
+}
+
 router.post('/services', auth, ownerOnly, async (req, res) => {
   const { name, price, cost, duration_minutes, commission_pct } = req.body;
   if (!name || !price) return res.status(400).json({ error: 'Nombre y precio son requeridos' });
   try {
     const result = await pool.query(
       // Si la barbería ya ordenó sus servicios, el nuevo va al final; si no, queda por nombre
-      `INSERT INTO services (shop_id, name, price, cost, duration_minutes, commission_pct, sort_order)
+      `INSERT INTO services (shop_id, name, price, cost, duration_minutes, commission_pct, sort_order, category_id)
        VALUES ($1,$2,$3,$4,$5,$6,
-         (SELECT MAX(sort_order) + 1 FROM services WHERE shop_id=$1 AND active=TRUE))
+         (SELECT MAX(sort_order) + 1 FROM services WHERE shop_id=$1 AND active=TRUE), $7)
        RETURNING *`,
-      [req.shopId, name.trim(), parseFloat(price), parseFloat(cost||0), parseInt(duration_minutes||30), parseSvcCommission(commission_pct)]
+      [req.shopId, name.trim(), parseFloat(price), parseFloat(cost||0), parseInt(duration_minutes||30), parseSvcCommission(commission_pct), await cleanCategoryId(req.shopId, req.body.category_id)]
     );
     res.status(201).json(result.rows[0]);
   } catch (e) {
@@ -404,9 +506,11 @@ router.put('/services/:id', auth, ownerOnly, async (req, res) => {
   if (!name || !price) return res.status(400).json({ error: 'Nombre y precio son requeridos' });
   try {
     const result = await pool.query(
-      `UPDATE services SET name=$1, price=$2, cost=$3, duration_minutes=$4, commission_pct=$5
+      `UPDATE services SET name=$1, price=$2, cost=$3, duration_minutes=$4, commission_pct=$5,
+              category_id = CASE WHEN $8::boolean THEN $9::int ELSE category_id END
        WHERE id=$6 AND shop_id=$7 RETURNING *`,
-      [name.trim(), parseFloat(price), parseFloat(cost||0), parseInt(duration_minutes||30), parseSvcCommission(commission_pct), req.params.id, req.shopId]
+      [name.trim(), parseFloat(price), parseFloat(cost||0), parseInt(duration_minutes||30), parseSvcCommission(commission_pct), req.params.id, req.shopId,
+       'category_id' in req.body, await cleanCategoryId(req.shopId, req.body.category_id)]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Servicio no encontrado' });
     res.json(result.rows[0]);

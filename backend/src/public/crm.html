@@ -2374,6 +2374,20 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .sp-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .sp-save{background:var(--yellow);color:#050d18;border:none;border-radius:9px;padding:10px 16px;font-weight:800;font-size:13px;cursor:pointer}
 .sp-cancel{background:transparent;border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);border-radius:9px;padding:10px 14px;font-size:13px;cursor:pointer}
+.cat-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cat-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 10px 8px 12px;font-size:13px;font-weight:600;color:rgba(255,255,255,.85);cursor:pointer}
+.cat-chip:hover{border-color:rgba(255,255,255,.25)}
+.cat-chip small{font-weight:500;color:var(--gray);font-size:11.5px}
+.cat-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.cat-group-h{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.cat-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.cat-swatch{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.cat-swatch.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.6) inset}
+.cat-days{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cat-day{display:flex;align-items:center;gap:8px;font-size:13px}
+.cat-day label{width:110px;display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.8);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;margin:0}
+.cat-day input[type=time]{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 8px;color:#fff;font-size:13px;width:105px}
+.cat-day.off input[type=time]{opacity:.35}
 .bd-scope{margin:0 0 12px}
 .bd-scope-modes{display:inline-flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:3px}
 .bd-scope-modes button{background:none;border:none;color:rgba(255,255,255,.55);font:600 12.5px Barlow,sans-serif;padding:7px 12px;border-radius:8px;cursor:pointer}
@@ -2943,6 +2957,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <button onclick="changeAgendaDate(1)">→</button>
         </div>
         <input type="date" id="agenda-date-picker" class="search-input" style="max-width:180px" onchange="setAgendaDate(this.value)">
+        <select id="agenda-cat-filter" class="search-input" style="max-width:200px;display:none" onchange="agendaCatFilter=this.value;loadAgenda()"></select>
         <select id="agenda-barber-filter" class="search-input" style="max-width:200px;display:none" onchange="setAgendaBarberFilter(this.value)">
           <option value="">👥 Todos los barberos</option>
         </select>
@@ -4529,6 +4544,15 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div class="cfg-crumb">Catálogo / Servicios</div>
           <h2 class="cfg-item-title">Servicios y precios</h2>
           <p class="cfg-item-desc">Lo que tu barbería ofrece. Los clientes eligen uno al reservar.</p>
+        <!-- Categorías de servicios -->
+        <div class="settings-section" style="margin-bottom:14px">
+          <div class="settings-section-title">🎨 Categorías</div>
+          <div style="font-size:13px;color:rgba(255,255,255,.45);margin:-4px 0 14px;line-height:1.5">
+            Separá tus servicios por rubro (por ejemplo Barbería, Tattoo, Manicura). Cada categoría tiene su color, su horario y los profesionales que la atienden. En la página de reservas aparecen separadas y el cliente puede combinar varias: los turnos quedan uno después del otro.
+          </div>
+          <div id="cat-chips" class="cat-chips"></div>
+          <button class="btn-motor secondary" onclick="openCategoryModal()">+ Nueva categoría</button>
+        </div>
         <!-- Servicios — acordeón -->
         <div class="settings-section" style="padding:0;overflow:hidden">
           <div onclick="toggleTpl('cfg-services-body')" style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;cursor:pointer">
@@ -5115,6 +5139,39 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
   </div>
 </div>
 
+<!-- Modal: Categoría de servicios -->
+<div class="modal-overlay" id="modal-categoria">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-title" id="cat-modal-title">🎨 Nueva categoría</div>
+    <input type="hidden" id="cat-id">
+    <div class="form-grid">
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Nombre</label>
+        <input type="text" id="cat-name" maxlength="60" placeholder="Ej: Tattoo, Manicura, Peluquería">
+      </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Color</label>
+        <div id="cat-swatches" class="cat-swatches"></div>
+      </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Profesionales que la atienden</label>
+        <div id="cat-pros" class="bd-chips" style="margin-top:4px"></div>
+        <div style="font-size:11px;color:var(--gray);margin-top:6px">Si no marcás ninguno, la atienden todos.</div>
+      </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Horario</label>
+        <div class="bd-scope-modes" id="cat-sched-mode"></div>
+        <div id="cat-days" class="cat-days"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal-primary" onclick="saveCategory()">✅ Guardar categoría</button>
+      <button class="btn-modal-secondary" id="cat-delete-btn" onclick="deleteCategory()" style="display:none;color:#ff8080">Eliminar</button>
+      <button class="btn-modal-secondary" onclick="closeModal('modal-categoria')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Nuevo servicio -->
 <div class="modal-overlay" id="modal-servicio">
   <div class="modal">
@@ -5123,6 +5180,10 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       <div class="form-field" style="grid-column:1/-1">
         <label>Nombre del servicio</label>
         <input type="text" id="svc-name" placeholder="Corte + barba">
+      </div>
+      <div class="form-field svc-cat-field" style="grid-column:1/-1">
+        <label>Categoría</label>
+        <select id="svc-category" class="svc-cat-select"></select>
       </div>
       <div class="form-field">
         <label>Precio ($)</label>
@@ -5282,6 +5343,10 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
       <div class="form-field" style="grid-column:1/-1">
         <label>Nombre del servicio</label>
         <input type="text" id="edit-s-name" placeholder="Corte + barba">
+      </div>
+      <div class="form-field svc-cat-field" style="grid-column:1/-1">
+        <label>Categoría</label>
+        <select id="edit-s-category" class="svc-cat-select"></select>
       </div>
       <div class="form-field">
         <label>Precio ($)</label>
@@ -8114,7 +8179,10 @@ function renderApptCard(a) {
     ? `<div style="font-size:11px;color:rgba(255,255,255,.45);margin-top:3px;display:flex;align-items:center;gap:4px"><span>🏪</span><span>${a.branch_name}</span></div>`
     : '';
   const isSena = a.status === 'waiting_sena';
-  return `<div class="appointment-card">
+  // Color de la categoría del servicio (si el negocio usa categorías)
+  const cat = _cats.categories.length ? catOf(a.category_id) : null;
+  const catBadge = cat ? `<div style="margin-top:4px"><span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${cat.color}"><span class="cat-dot" style="background:${cat.color}"></span>${escHtml(cat.name)}${a.chain_id ? ' · turno combinado' : ''}</span></div>` : '';
+  return `<div class="appointment-card"${cat ? ` style="border-left:4px solid ${cat.color}"` : ''}>
     <div>
       <div class="appt-time">${time}</div>
       <div class="appt-time-end">${String(a.time_end||'').slice(0,5)}</div>
@@ -8122,6 +8190,7 @@ function renderApptCard(a) {
     <div class="appt-info">
       <div class="appt-client">${escHtml(a.client_name || 'Sin nombre')}</div>
       <div class="appt-service">${escHtml(a.service_name || 'Sin servicio')}</div>
+      ${catBadge}
       ${(a.assigned_barber_name || a.barber_name) ? `<div style="margin-top:4px"><span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,209,0,0.1);border:1px solid rgba(255,209,0,0.25);border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;color:var(--yellow)"><svg width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5'><path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/></svg>${a.assigned_barber_name || a.barber_name}</span></div>` : ''}
       ${redeemBadge}
       ${memberBadge}
@@ -8202,7 +8271,17 @@ async function loadAgenda() {
   const barbers = window._barbersList || [];
 
   try {
-    const appts = await api('GET', `/appointments?date=${agendaDate}`);
+    if (!_catsLoaded) { _catsLoaded = true; await loadSvcCategories(); }
+    let appts = await api('GET', `/appointments?date=${agendaDate}`);
+    // Filtro por categoría (solo si el negocio tiene categorías)
+    const catSel = document.getElementById('agenda-cat-filter');
+    if (catSel) {
+      if (_cats.categories.length) {
+        catSel.innerHTML = '<option value="">🎨 Todas las categorías</option>' + catList().map(c => `<option value="${c.id ?? 'general'}">${escHtml(c.name)}</option>`).join('');
+        catSel.value = agendaCatFilter; catSel.style.display = '';
+        if (agendaCatFilter) appts = appts.filter(a => String(a.category_id ?? 'general') === agendaCatFilter);
+      } else { catSel.style.display = 'none'; }
+    }
     const el = document.getElementById('agenda-list');
     const hasUnassigned = appts.some(a => a.barber_id == null);
     populateAgendaBarberFilter(barbers, hasUnassigned);
@@ -8249,6 +8328,7 @@ async function loadAgenda() {
   }
 }
 
+let agendaCatFilter = '', _catsLoaded = false;
 function setAgendaBarberFilter(val) {
   agendaBarberFilter = val || '';
   loadAgenda();
@@ -8892,6 +8972,7 @@ async function loadServices() {
   try {
     services = await api('GET', '/settings/services');
     fillServiceSelect();
+    await loadSvcCategories();
     renderServicesList();
   } catch (e) { console.error(e); }
 }
@@ -8907,13 +8988,141 @@ function fillServicePrice() {
   if (opt.dataset.price) document.getElementById('t-price').value = opt.dataset.price;
 }
 
+// ── CATEGORÍAS DE SERVICIOS ──
+let _cats = { general: { id: null, name: 'General', color: '#FFD100', schedule: null, barber_ids: [] }, categories: [] };
+const CAT_PALETTE = ['#FFD100', '#FF6B6B', '#4DABF7', '#51CF66', '#CC5DE8', '#FF922B', '#20C997', '#F06595', '#94D82D', '#748FFC'];
+const CAT_DAYS = [['lunes','Lunes'],['martes','Martes'],['miercoles','Miércoles'],['jueves','Jueves'],['viernes','Viernes'],['sabado','Sábado'],['domingo','Domingo']];
+const catList = () => [_cats.general, ..._cats.categories];
+const catOf = (categoryId) => (categoryId && _cats.categories.find(c => c.id === categoryId)) || _cats.general;
+let _catEdit = null; // categoría que se está editando en el modal
+async function loadSvcCategories() {
+  try { _cats = await api('GET', '/settings/categories'); } catch (_) {}
+  if (_cats.categories.length && !(window._barbersList && window._barbersList.length)) { try { window._barbersList = await api('GET', '/barbers'); } catch (_) {} }
+  renderCategoryChips();
+  fillCategorySelects();
+}
+function renderCategoryChips() {
+  const el = document.getElementById('cat-chips');
+  if (!el) return;
+  const pros = window._barbersList || [];
+  const prosText = (c) => !c.barber_ids?.length ? 'Todos' : c.barber_ids.map(id => (pros.find(b => b.id === id) || {}).name).filter(Boolean).join(', ') || 'Todos';
+  el.innerHTML = catList().map((c, i) => {
+    const n = services.filter(sv => catOf(sv.category_id) === c).length;
+    return `<div class="cat-chip" onclick="openCategoryModal(${i})"><span class="cat-dot" style="background:${c.color}"></span>${escHtml(c.name)}
+      <small>${n} servicio${n === 1 ? '' : 's'} · ${escHtml(prosText(c))}${c.schedule ? ' · horario propio' : ''}</small></div>`;
+  }).join('');
+}
+function fillCategorySelects() {
+  const opts = catList().map(c => `<option value="${c.id ?? ''}">${escHtml(c.name)}</option>`).join('');
+  document.querySelectorAll('.svc-cat-select').forEach(sel => { const v = sel.value; sel.innerHTML = opts; sel.value = v; });
+  // Con una sola categoría no hace falta elegir
+  document.querySelectorAll('.svc-cat-field').forEach(f => { f.style.display = _cats.categories.length ? '' : 'none'; });
+}
+// Servicios ordenados por categoría (General primero), con el título de cada grupo
+function svcOrderedForList() {
+  if (!_cats.categories.length) return services;
+  const out = [];
+  for (const c of catList()) {
+    const group = services.filter(sv => catOf(sv.category_id) === c);
+    if (!group.length) continue;
+    group.forEach((sv, i) => out.push(i === 0 ? { ...sv, _catHead: `<div class="cat-group-h" style="color:${c.color}"><span class="cat-dot" style="background:${c.color}"></span>${escHtml(c.name)}</div>` } : sv));
+  }
+  return out;
+}
+async function openCategoryModal(idx) {
+  if (!(window._barbersList && window._barbersList.length)) { try { window._barbersList = await api('GET', '/barbers'); } catch (_) { window._barbersList = []; } }
+  const c = idx === undefined ? null : catList()[idx];
+  _catEdit = c ? JSON.parse(JSON.stringify(c)) : { id: undefined, name: '', color: CAT_PALETTE[(_cats.categories.length + 1) % CAT_PALETTE.length], schedule: null, barber_ids: [] };
+  _catEdit.isGeneral = !!c && c.id === null;
+  document.getElementById('cat-modal-title').textContent = c ? '🎨 Editar categoría' : '🎨 Nueva categoría';
+  document.getElementById('cat-name').value = _catEdit.name;
+  document.getElementById('cat-delete-btn').style.display = c && c.id ? '' : 'none';
+  renderCategoryModal();
+  openModal('modal-categoria');
+}
+function renderCategoryModal() {
+  const c = _catEdit;
+  document.getElementById('cat-swatches').innerHTML = CAT_PALETTE.map(col =>
+    `<button type="button" class="cat-swatch ${c.color === col ? 'on' : ''}" style="background:${col}" onclick="_catEdit.color='${col}';renderCategoryModal()" aria-label="Color"></button>`).join('');
+  const pros = window._barbersList || [];
+  document.getElementById('cat-pros').innerHTML = pros.length ? pros.map(b =>
+    `<button type="button" class="bd-chip ${c.barber_ids.includes(b.id) ? 'on' : ''}" onclick="catTogglePro(${b.id})">${escHtml(b.name || 'Profesional')}</button>`).join('')
+    : '<span style="font-size:12px;color:var(--gray)">Todavía no cargaste profesionales en Mi Equipo.</span>';
+  const own = !!c.schedule;
+  document.getElementById('cat-sched-mode').innerHTML =
+    `<button type="button" class="${own ? '' : 'on'}" onclick="catSetOwnSchedule(false)">Horario del negocio</button>
+     <button type="button" class="${own ? 'on' : ''}" onclick="catSetOwnSchedule(true)">Horario propio</button>`;
+  document.getElementById('cat-days').innerHTML = own ? CAT_DAYS.map(([k, label]) => {
+    const d = c.schedule[k] || { active: false, ranges: [{ start: '09:00', end: '18:00' }] };
+    const r = (d.ranges && d.ranges[0]) || { start: '09:00', end: '18:00' };
+    return `<div class="cat-day ${d.active ? '' : 'off'}" data-day="${k}">
+      <label><input type="checkbox" ${d.active ? 'checked' : ''} onchange="this.closest('.cat-day').classList.toggle('off',!this.checked)"> ${label}</label>
+      <input type="time" class="cd-from" value="${r.start}"> <span style="color:var(--gray);font-size:12px">a</span> <input type="time" class="cd-to" value="${r.end}">
+    </div>`;
+  }).join('') : '<div style="font-size:12px;color:var(--gray);margin-top:6px">Usa los días y horarios de Mi barbería → Horarios.</div>';
+}
+function catReadDays() {
+  if (!_catEdit.schedule) return;
+  document.querySelectorAll('#cat-days .cat-day').forEach(row => {
+    _catEdit.schedule[row.dataset.day] = { active: row.querySelector('input[type=checkbox]').checked, ranges: [{ start: row.querySelector('.cd-from').value, end: row.querySelector('.cd-to').value }] };
+  });
+}
+function catTogglePro(id) {
+  catReadDays();
+  const ids = _catEdit.barber_ids;
+  _catEdit.barber_ids = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id];
+  renderCategoryModal();
+}
+function catSetOwnSchedule(own) {
+  catReadDays();
+  if (own && !_catEdit.schedule) {
+    // Arranca con el horario del negocio para ajustarlo
+    let base = null; try { base = getScheduleFromUI(); } catch (_) {}
+    _catEdit.schedule = {};
+    for (const [k] of CAT_DAYS) {
+      const d = base && base[k];
+      _catEdit.schedule[k] = { active: !!(d && d.active), ranges: [{ start: (d && d.ranges && d.ranges[0] && d.ranges[0].start) || '09:00', end: (d && d.ranges && d.ranges[0] && d.ranges[0].end) || '18:00' }] };
+    }
+  }
+  if (!own) _catEdit.schedule = null;
+  renderCategoryModal();
+}
+async function saveCategory() {
+  catReadDays();
+  const name = document.getElementById('cat-name').value.trim();
+  if (!name) return showToast('⚠️', 'Poné un nombre', '');
+  if (_catEdit.schedule && !Object.values(_catEdit.schedule).some(d => d.active)) return showToast('⚠️', 'Marcá al menos un día', 'O elegí "Horario del negocio"');
+  if (_catEdit.schedule && Object.values(_catEdit.schedule).some(d => d.active && d.ranges[0].end <= d.ranges[0].start)) return showToast('⚠️', 'Revisá los horarios', 'La hora de cierre tiene que ser después de la de apertura');
+  const body = { name, color: _catEdit.color, schedule: _catEdit.schedule, barber_ids: _catEdit.barber_ids };
+  try {
+    if (_catEdit.isGeneral) await api('PUT', '/settings/categories/general', body);
+    else if (_catEdit.id) await api('PUT', `/settings/categories/${_catEdit.id}`, body);
+    else await api('POST', '/settings/categories', body);
+    closeModal('modal-categoria');
+    showToast('✅', 'Categoría guardada', name);
+    await loadSvcCategories();
+    renderServicesList();
+  } catch (e) { showToast('❌', 'Error al guardar', e.message); }
+}
+async function deleteCategory() {
+  if (!_catEdit?.id) return;
+  if (!(await confirmModal(`¿Eliminar la categoría "${_catEdit.name}"? Sus servicios pasan a "${_cats.general.name}".`))) return;
+  try {
+    await api('DELETE', `/settings/categories/${_catEdit.id}`);
+    closeModal('modal-categoria');
+    showToast('🗑', 'Categoría eliminada', '');
+    await loadSvcCategories();
+    await loadServices();
+  } catch (e) { showToast('❌', 'Error', e.message); }
+}
+
 function renderServicesList() {
   const el = document.getElementById('services-list');
   if (!el) return;
   if (!services.length) { el.innerHTML = '<p style="color:var(--gray);font-size:13px">Sin servicios cargados aún</p>'; return; }
   const canSort = services.length > 1;
   el.innerHTML = (canSort ? '<div class="svc-sort-hint">Arrastrá desde <span class="svc-grip-mini">⠿</span> para cambiar el orden. Así aparecen en la página de reservas.</div>' : '') +
-  services.map(s => `
+  svcOrderedForList().map(s => (s._catHead ? s._catHead : '') + `
     <div class="svc-row" data-svc-id="${s.id}" style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05)">
       ${canSort ? '<button type="button" class="svc-grip" aria-label="Arrastrar para ordenar" title="Arrastrar para ordenar">⠿</button>' : ''}
       <div style="flex:1;min-width:0">
@@ -9015,7 +9224,8 @@ async function createService() {
       </div>`);
   }
   try {
-    const created = await api('POST', '/settings/services', { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct });
+    const category_id = document.getElementById('svc-category')?.value || null;
+    const created = await api('POST', '/settings/services', { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct, category_id });
     if (created?.id && supItems.length) {
       try {
         const r = await api('PUT', `/products/service-supplies/${created.id}`, { items: supItems });
@@ -13563,6 +13773,7 @@ async function svcSupSave(serviceId, prefix) {
   if (_svcSupMap) _svcSupMap[serviceId] = r.items || items;
 }
 async function openNewServiceModal() {
+  fillCategorySelects();
   openModal('modal-servicio');
   svcSupRender('svc', []);
   await svcSupEnsure();
@@ -13580,6 +13791,8 @@ function editServiceById(id) {
   document.getElementById('edit-s-duration').value = s.duration_minutes || 30;
   const commEl = document.getElementById('edit-s-commission');
   if (commEl) commEl.value = (s.commission_pct !== null && s.commission_pct !== undefined) ? s.commission_pct : '';
+  fillCategorySelects();
+  const catSel = document.getElementById('edit-s-category'); if (catSel) catSel.value = s.category_id ?? '';
   openModal('modal-edit-servicio');
   svcSupRender('edit-s', (_svcSupMap || {})[s.id] || []);
   svcSupEnsure().then(() => {
@@ -13597,7 +13810,8 @@ async function saveEditService() {
   const commission_pct = commRaw === '' || commRaw == null ? null : parseInt(commRaw);
   if (!name || !price) return showToast('⚠️', 'Nombre y precio son obligatorios', '');
   try {
-    await api('PUT', `/settings/services/${id}`, { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct });
+    const category_id = document.getElementById('edit-s-category')?.value || null;
+    await api('PUT', `/settings/services/${id}`, { name, price: parseFloat(price), cost: parseFloat(cost||0), duration_minutes: parseInt(duration||30), commission_pct, category_id });
     await svcSupSave(parseInt(id), 'edit-s');
     closeModal('modal-edit-servicio');
     showToast('✅', 'Servicio actualizado', name);

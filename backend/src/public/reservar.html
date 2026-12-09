@@ -176,6 +176,17 @@ button,.btn,[role="button"],[onclick]{touch-action:manipulation}
 .service-btn{position:relative}
 .service-btn.selected::after{content:"✓";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--y);color:#050d18;font:800 12px/20px Barlow,sans-serif;text-align:center}
 .service-btn.selected .svc-name{padding-right:22px}
+.service-btn[data-order]::after{content:attr(data-order)}
+.service-btn.has-cat{border-left:3px solid var(--cat)}
+.cat-sep{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:10px 0 2px;font:800 12px Barlow,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--cat)}
+.cat-sep:first-child{margin-top:0}
+.cat-sep::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--cat),transparent);opacity:.45}
+.cat-sep i{width:10px;height:10px;border-radius:50%;background:var(--cat);flex-shrink:0}
+.chain-list{display:flex;flex-direction:column;gap:6px;text-align:left;margin:6px 0 2px}
+.chain-item{display:flex;align-items:center;gap:10px;font-size:13.5px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-left:3px solid var(--cat);border-radius:10px;padding:8px 12px}
+.chain-item b{width:20px;height:20px;border-radius:50%;background:var(--cat);color:#050d18;font:800 11px/20px Barlow,sans-serif;text-align:center;flex-shrink:0}
+.chain-item span{flex:1;min-width:0}
+.chain-item small{color:var(--g);font-size:12px}
 .svc-hint{font-size:12px;color:var(--g);margin:-6px 0 12px}
 .svc-total{display:none;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,209,0,.08);border:1px solid rgba(255,209,0,.25);font-size:13px}
 .svc-total.show{display:flex}
@@ -642,6 +653,8 @@ let currentBranchSlug = null; // slug de la sucursal elegida (solo modo enterpri
 let shopData = null;
 let services = [];
 let selectedService = null;   // combinado de lo elegido: nombres unidos, precio y duración sumados
+let barbersAll = [];          // todos los profesionales del local
+let categories = [];          // categorías de servicios [{ id, name, color, barber_ids, schedule }]
 let selectedServices = [];    // servicios elegidos, en el orden en que se tocaron (máx. 3)
 const MAX_SERVICES = 3;
 let selectedDate = null;
@@ -706,7 +719,9 @@ async function init() {
 function loadShopData(data) {
   shopData = data.shop;
   services = data.services;
-  barbers  = data.barbers || [];
+  barbersAll = data.barbers || [];
+  categories = data.categories || [];
+  barbers  = barbersAll.slice();
   const step4El = document.getElementById('step-4');
   if (step4El) {
     step4El.style.display = barberFirst() ? 'flex' : 'none';
@@ -923,8 +938,14 @@ function renderServices() {
     grid.innerHTML = '<div style="color:var(--g);font-size:13px;grid-column:1/-1;padding:16px 0">Sin servicios configurados todavía.</div>';
     return;
   }
-  grid.innerHTML = services.map(s => `
-    <div class="service-btn" onclick="selectService(${s.id})" id="svc-${s.id}">
+  const withCats = categories.length > 1;
+  const ordered = withCats ? categories.flatMap(c => services.filter(sv => svcCat(sv) === c)) : services;
+  grid.innerHTML = ordered.map((s, i) => {
+    const c = svcCat(s);
+    const sep = withCats && (i === 0 || svcCat(ordered[i - 1]) !== c)
+      ? `<div class="cat-sep" style="--cat:${escapeHtmlT(c.color)}"><i></i>${escapeHtmlT(c.name)}</div>` : '';
+    return sep + `
+    <div class="service-btn ${withCats ? 'has-cat' : ''}" ${withCats ? `style="--cat:${escapeHtmlT(c.color)}"` : ''} onclick="selectService(${s.id})" id="svc-${s.id}">
       <div class="svc-name">${escapeHtmlT(s.name)}</div>
       <div class="svc-meta">
         ${isMemberFlow
@@ -932,8 +953,8 @@ function renderServices() {
           : `<span class="svc-price">$${parseFloat(s.price).toLocaleString('es-AR')}</span>`}
         <span class="svc-duration">${s.duration_minutes} min</span>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
   syncServiceSelection();
 }
 
@@ -1061,8 +1082,12 @@ function syncServiceSelection() {
     duration_minutes: list.reduce((t, s) => t + (parseInt(s.duration_minutes) || 30), 0),
   };
   document.querySelectorAll('#service-grid .service-btn').forEach(b => {
-    b.classList.toggle('selected', list.some(s => 'svc-' + s.id === b.id));
+    const pos = list.findIndex(s => 'svc-' + s.id === b.id);
+    b.classList.toggle('selected', pos >= 0);
+    // Con varios servicios se ve el orden en que se van a hacer: 1, 2, 3
+    if (pos >= 0 && list.length > 1) b.dataset.order = String(pos + 1); else delete b.dataset.order;
   });
+  syncCategoryBarbers();
   const total = document.getElementById('svc-total');
   if (total) {
     if (list.length > 1) {
@@ -1075,6 +1100,42 @@ function syncServiceSelection() {
   }
   const btn = document.getElementById('btn-next-service');
   if (btn) btn.disabled = !list.length;
+}
+
+// ── CATEGORÍAS ──
+const svcCat = (sv) => categories.find(c => c.id === (sv.category_id || null)) || categories[0] || { id: null, name: 'General', color: '#FFD100', barber_ids: [] };
+// Tramos de la reserva (servicios seguidos de la misma categoría van juntos), igual que el servidor
+function chainSegments() {
+  const segs = [];
+  for (const sv of selectedServices) {
+    const c = svcCat(sv);
+    const last = segs[segs.length - 1];
+    if (last && last.cat === c) last.services.push(sv); else segs.push({ cat: c, services: [sv] });
+  }
+  segs.forEach(g => { g.duration = g.services.reduce((t, x) => t + (parseInt(x.duration_minutes) || 30), 0); });
+  return segs;
+}
+const multiCat = () => new Set(selectedServices.map(sv => svcCat(sv))).size > 1;
+// Profesionales que se pueden elegir: los de la categoría elegida. Con varias categorías se asignan solos
+function syncCategoryBarbers() {
+  if (multiCat()) barbers = [];
+  else if (selectedServices.length) {
+    const c = svcCat(selectedServices[0]);
+    barbers = (c.barber_ids && c.barber_ids.length) ? barbersAll.filter(b => c.barber_ids.includes(b.id)) : barbersAll.slice();
+  } else barbers = barbersAll.slice();
+  if (selectedBarber && !barbers.some(b => b.id === selectedBarber.id)) { selectedBarber = null; anyBarberPicked = false; }
+  const step4El = document.getElementById('step-4');
+  if (step4El) step4El.style.display = barberFirst() ? 'flex' : 'none';
+  const nextBtn = document.getElementById('btn-next-service');
+  if (nextBtn) nextBtn.textContent = barberFirst() ? 'Elegir profesional →' : 'Elegir fecha →';
+}
+// Horario semanal de la categoría del primer servicio (si tiene uno propio)
+function firstCatSchedule() {
+  if (!selectedServices.length) return null;
+  return svcCat(selectedServices[0]).schedule || null;
+}
+function chainListHtml(items) {
+  return `<div class="chain-list">${items.map((it, i) => `<div class="chain-item" style="--cat:${escapeHtmlT(it.color)}"><b>${i + 1}</b><span>${escapeHtmlT(it.service_name)}<br><small>${escapeHtmlT(it.category)}${it.barber_name ? ' · ' + escapeHtmlT(it.barber_name) : ''}</small></span><small>${escapeHtmlT(it.time_start)}–${escapeHtmlT(it.time_end)}</small></div>`).join('')}</div>`;
 }
 
 function clearServiceSelection() {
@@ -1123,7 +1184,7 @@ function renderCalendar() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   // Parsear horario del shop
-  const schedule = shopData?.schedule ? JSON.parse(shopData.schedule) : null;
+  const schedule = firstCatSchedule() || (shopData?.schedule ? JSON.parse(shopData.schedule) : null);
   const dayKeys = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
 
   const days = ['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
@@ -1243,6 +1304,12 @@ function goToForm() {
     <div class="summary-row"><span class="summary-label">${selectedServices.length > 1 ? 'Servicios' : 'Servicio'}</span><span class="summary-value">${escapeHtmlT(selectedService?.name || 'Sin servicio')}</span></div>
     <div class="summary-row"><span class="summary-label">Fecha</span><span class="summary-value">${dateFormatted}</span></div>
     <div class="summary-row"><span class="summary-label">Hora</span><span class="summary-value">${selectedTime}</span></div>
+    ${multiCat() ? (() => {
+      let cur = selectedTime.split(':').map(Number).reduce((h, m) => h * 60 + m);
+      const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const items = chainSegments().map(g => { const it = { service_name: g.services.map(x => x.name).join(' + '), category: g.cat.name, color: g.cat.color, time_start: fmt(cur), time_end: fmt(cur + g.duration) }; cur += g.duration; return it; });
+      return `<div class="summary-row" style="display:block"><span class="summary-label">Tus turnos, uno después del otro</span>${chainListHtml(items)}<div style="font-size:12px;color:var(--g);margin-top:4px">Cada turno lo atiende un profesional de esa categoría.</div></div>`;
+    })() : ''}
     ${selectedBarber ? `<div class="summary-row"><span class="summary-label">Barbero</span><span class="summary-value">✂️ ${escapeHtmlT(selectedBarber.name)}</span></div>` : ''}
     <div class="summary-row"><span class="summary-label">Precio</span><span class="summary-value" style="color:var(--y)">${isMemberFlow ? '👑 Membresía' : '$' + parseFloat(selectedService?.price||0).toLocaleString('es-AR')}</span></div>
   `;
@@ -1362,7 +1429,7 @@ function showBookingDone(data) {
   if (data.redeem) msg += `\n\n🎁 Premio canjeado: ${data.redeem}. ¡Avisale a tu barbero al llegar!`;
   if (data.redeem_failed) msg += '\n\n⚠️ No se pudo canjear el premio: ya no te alcanzan los puntos. Tu turno quedó reservado igual.';
   document.getElementById('success-msg').textContent = msg;
-  document.getElementById('success-detail').innerHTML = detail;
+  document.getElementById('success-detail').innerHTML = (Array.isArray(data.chain) && data.chain.length > 1 ? chainListHtml(data.chain) : '') + detail;
   document.getElementById('success-extras').innerHTML = extras;
   showScreen('success');
 }

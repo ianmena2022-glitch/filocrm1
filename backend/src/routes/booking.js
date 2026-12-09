@@ -137,6 +137,111 @@ function shopClosedByWeek(shopRow, date) {
   const sc = parseJ(shopRow.schedule) || {};
   return !(sc[['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][new Date(date + 'T12:00:00').getDay()]] || {}).active;
 }
+// ── CATEGORÍAS DE SERVICIOS Y RESERVA COMBINADA ───────────────────────────────
+// Un servicio sin categoría es de "General" (nombre, color, horario y profesionales en shops.general_category).
+const GENERAL_COLOR = '#FFD100';
+async function loadCategories(db, shopId) {
+  const [cats, sh] = await Promise.all([
+    db.query('SELECT id, name, color, schedule, barber_ids, sort_order FROM service_categories WHERE shop_id=$1 AND active=TRUE ORDER BY sort_order NULLS LAST, id', [shopId]).catch(() => ({ rows: [] })),
+    db.query('SELECT general_category FROM shops WHERE id=$1', [shopId]).catch(() => ({ rows: [{}] })),
+  ]);
+  const g = parseJ(sh.rows[0] && sh.rows[0].general_category) || {};
+  const general = { id: null, name: g.name || 'General', color: g.color || GENERAL_COLOR, schedule: g.schedule || null, barber_ids: Array.isArray(g.barber_ids) ? g.barber_ids : [] };
+  const byId = {};
+  for (const c of cats.rows) byId[c.id] = { id: c.id, name: c.name, color: c.color, schedule: parseJ(c.schedule), barber_ids: c.barber_ids || [] };
+  return { general, list: cats.rows.map(c => byId[c.id]), get: (id) => (id && byId[id]) || general };
+}
+const catAllows = (cat, barberId) => !cat || !cat.barber_ids || !cat.barber_ids.length || cat.barber_ids.map(Number).includes(Number(barberId));
+// Franjas de una categoría ese día: su horario semanal o, si no tiene, el del local (un horario especial del local para esa fecha manda)
+function catDayRanges(cat, shopRow, date) {
+  if (cat && cat.schedule && !specialDayRanges(shopRow.special_hours, date)) return shopDayRanges(JSON.stringify(cat.schedule), date, null);
+  return shopDayRanges(shopRow.schedule, date, shopRow.special_hours);
+}
+// Tramos de la reserva en el orden que eligió el cliente: servicios seguidos de la misma categoría van en un mismo turno
+function buildSegments(svcRows, cats) {
+  const segs = [];
+  for (const sv of svcRows) {
+    const cat = cats.get(sv.category_id);
+    const last = segs[segs.length - 1];
+    if (last && last.cat === cat) last.services.push(sv); else segs.push({ cat, services: [sv] });
+  }
+  for (const g of segs) g.duration = g.services.reduce((t, x) => t + (parseInt(x.duration_minutes) || 30), 0);
+  return segs;
+}
+// Se usa la lógica por categorías si hay más de un tramo o si la categoría limita horario o profesionales
+// (las barberías sin categorías siguen con el cálculo de siempre)
+const needsChain = (segs) => segs.length > 1 || segs.some(g => g.cat.id !== null || g.cat.schedule || (g.cat.barber_ids && g.cat.barber_ids.length));
+async function chainContext(db, { shopId, barberShopId, date, excludeIds }) {
+  const barbers = (await db.query('SELECT id, name, barber_schedule, barber_commission_pct FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE ORDER BY id', [barberShopId])).rows;
+  const appts = (await db.query(
+    `SELECT barber_id, time_start, time_end FROM appointments
+      WHERE shop_id=$1 AND date=$2 AND NOT (id = ANY($3::int[]))
+        AND status NOT IN ('cancelled','noshow')
+        AND NOT (status = 'waiting_sena' AND sena_expires_at IS NOT NULL AND sena_expires_at < NOW())`,
+    [shopId, date, excludeIds || []])).rows;
+  const rng = (a) => { const f = toMin(String(a.time_start)); const e = a.time_end ? toMin(String(a.time_end)) : 0; return { from: f, to: e > 0 ? e : f + 30 }; };
+  const busy = {}, unassigned = [];
+  for (const a of appts) { if (a.barber_id) (busy[a.barber_id] = busy[a.barber_id] || []).push(rng(a)); else unassigned.push(rng(a)); }
+  return { barbers, busy, unassigned };
+}
+// Arma la cadena empezando en startMin: cada tramo arranca cuando termina el anterior, con un profesional de su
+// categoría libre y dentro del horario de la categoría. Devuelve [{ barber, from, to, seg }] o null si no entra.
+// opts.fixed: id del profesional elegido por el cliente (para los tramos de categorías que atiende)
+function planChain(ctx, segments, startMin, shopRow, date, opts = {}) {
+  const overlaps = (list, f, t) => (list || []).some(o => f < o.to && t > o.from);
+  const closedWeek = shopClosedByWeek(shopRow, date);
+  let cur = startMin;
+  const picks = [];
+  for (const seg of segments) {
+    const from = cur, to = cur + seg.duration;
+    const catR = catDayRanges(seg.cat, shopRow, date) || [];
+    const inCat = catR.some(r => from >= r.from && to <= r.to);
+    if (!ctx.barbers.length) {
+      // Local sin profesionales cargados: atiende de a un turno por vez
+      if (!inCat || overlaps(ctx.unassigned, from, to)) return null;
+      picks.push({ barber: null, from, to, seg });
+      cur = to; continue;
+    }
+    const catHasOwnSchedule = !!(seg.cat && seg.cat.schedule);
+    let cands = ctx.barbers.filter(b => {
+      if (!catAllows(seg.cat, b.id)) return false;
+      const special = hasBarberSpecial(shopRow, b.id, date);
+      const dr = barberDayRanges(b, date, shopRow);
+      if (special) { if (!barberFreeAt(dr, from, to)) return false; }
+      else {
+        if (!inCat || !barberFreeAt(dr ?? catR, from, to)) return false;
+        if (closedWeek && !catHasOwnSchedule) return false;
+      }
+      if (overlaps(ctx.busy[b.id], from, to)) return false;
+      return !picks.some(p => p.barber && p.barber.id === b.id && from < p.to && to > p.from);
+    });
+    const unassignedHere = ctx.unassigned.filter(o => from < o.to && to > o.from).length;
+    if (cands.length <= unassignedHere) return null;
+    if (opts.fixed && catAllows(seg.cat, opts.fixed)) {
+      cands = cands.filter(b => Number(b.id) === Number(opts.fixed));
+      if (!cands.length) return null;
+    }
+    // Mismo profesional que el tramo anterior si puede; si no, el menos cargado del día
+    const prev = picks.length ? picks[picks.length - 1].barber : null;
+    let pick = prev && cands.find(b => b.id === prev.id);
+    if (!pick) {
+      const load = (b) => (ctx.busy[b.id] || []).length + picks.filter(p => p.barber && p.barber.id === b.id).length;
+      pick = cands.slice().sort((a, b) => load(a) - load(b))[0];
+    }
+    picks.push({ barber: pick, from, to, seg });
+    cur = to;
+  }
+  return picks;
+}
+// Horarios de inicio posibles para la cadena
+function chainStarts(segments, shopRow, date, slotInterval) {
+  const ranges = (catDayRanges(segments[0].cat, shopRow, date) || []).concat(barberSpecialRanges(shopRow, date));
+  const set = new Set();
+  for (const r of ranges) for (let t = r.from; t < r.to; t += slotInterval) set.add(t);
+  return [...set].sort((a, b) => a - b);
+}
+const hhmmOf = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
 // Para la página: los cambios de cada barbero de hoy en adelante → { fecha: false | [{start,end}] }
 function barberDateOverrides(barberId, shopRow, today) {
   const out = {};
@@ -178,7 +283,7 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
     }
 
     const services = await pool.query(
-      `SELECT id, name, price, duration_minutes
+      `SELECT id, name, price, duration_minutes, category_id
        FROM services WHERE shop_id = $1 AND active = TRUE ORDER BY sort_order NULLS LAST, name`,
       [shopData.id]
     );
@@ -228,7 +333,10 @@ router.get('/:slug', publicGetLimiter, async (req, res) => {
     // Botón "Ver mis puntos": solo si la barbería tiene premios cargados en su tienda
     const pts = await pool.query('SELECT EXISTS (SELECT 1 FROM points_store WHERE shop_id=$1 AND active=TRUE) AS on', [shopData.id]).catch(() => ({ rows: [{}] }));
     shopData.points_enabled = !!pts.rows[0].on;
-    res.json({ shop: shopData, services: services.rows, barbers });
+    // Categorías (separadores y colores en la página; qué profesionales atienden cada una)
+    const catsAll = await loadCategories(pool, shopData.id);
+    const categories = [catsAll.general, ...catsAll.list].map(c => ({ id: c.id, name: c.name, color: c.color, barber_ids: c.barber_ids || [], schedule: c.schedule || null }));
+    res.json({ shop: shopData, services: services.rows, barbers, categories });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -308,13 +416,20 @@ async function availableHandler(req, res) {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha requerida' });
   // Reagendar (?turno=<link del cliente>): mismos servicios y mismo barbero del turno, y el propio
   // turno no cuenta como ocupado (así puede moverlo a un horario que se pisa con el actual)
-  let excludeId = null;
+  let excludeId = null, excludeIds = [];
   if (req.query.turno) {
     const own = await loadManagedAppt(req.params.slug, String(req.query.turno)).catch(() => null);
     if (!own) return res.status(404).json({ error: 'No encontramos ese turno.' });
-    excludeId = own.id;
+    excludeId = own.id; excludeIds = [own.id];
     serviceIds = Array.isArray(own.service_ids) && own.service_ids.length ? own.service_ids.slice(0, MAX_BOOKING_SERVICES) : (own.service_id ? [own.service_id] : []);
     onlyBarberId = own.barber_id || null;
+    // Reserva combinada: se mueve toda la cadena, en el mismo orden
+    if (own.chain_id) {
+      const ch = await pool.query('SELECT id, service_id, service_ids FROM appointments WHERE chain_id=$1 AND shop_id=$2 ORDER BY chain_pos', [own.chain_id, own.shop_id]);
+      excludeIds = ch.rows.map(r => r.id);
+      serviceIds = ch.rows.flatMap(r => Array.isArray(r.service_ids) && r.service_ids.length ? r.service_ids : (r.service_id ? [r.service_id] : []));
+      onlyBarberId = null;
+    }
   }
 
   try {
@@ -348,6 +463,32 @@ async function availableHandler(req, res) {
     const closedDays = closedDaysRaw ? (() => { try { return JSON.parse(closedDaysRaw); } catch { return []; } })() : [];
     if (closedDays.includes(date)) {
       return res.json({ slots: [], duration, closed: true, closed_extraordinary: true });
+    }
+
+    // Servicios con categorías (horario y profesionales propios) o de varias categorías: cálculo en cadena
+    {
+      const cats = await loadCategories(pool, shopId);
+      const segments = buildSegments(svcs, cats);
+      if (svcs.length && needsChain(segments)) {
+        const shopRow = shopFull.rows[0];
+        const barberShopId = await barberOwnerId(pool, { id: shopId, is_branch: shopRow.is_branch, parent_enterprise_id: shopRow.parent_enterprise_id });
+        const ctx = await chainContext(pool, { shopId, barberShopId, date, excludeIds });
+        if (onlyBarberId && !ctx.barbers.some(b => b.id === onlyBarberId)) return res.status(400).json({ error: 'Barbero inválido' });
+        const nowM = date === todayLocal ? toMin(shopTime(tz)) : -1;
+        const slots = [];
+        let planAt = null;
+        for (const t of chainStarts(segments, shopRow, date, slotInterval)) {
+          if (t <= nowM) continue;
+          const plan = planChain(ctx, segments, t, shopRow, date, { fixed: onlyBarberId });
+          if (!plan) continue;
+          slots.push(hhmmOf(t));
+          if (req.query._plan_time === hhmmOf(t)) planAt = plan;
+        }
+        const out = { slots, duration, segments: segments.map(g => ({ category: g.cat.name, color: g.cat.color, duration: g.duration })) };
+        if (onlyBarberId && !slots.length) out.barber_off = true;
+        if (planAt) out._plan = planAt.map(p => ({ barber_id: p.barber ? p.barber.id : null, barber_name: p.barber ? p.barber.name : null, commission: p.barber ? p.barber.barber_commission_pct : null, time_start: hhmmOf(p.from), time_end: hhmmOf(p.to), category_id: p.seg.cat.id }));
+        return res.json(out);
+      }
     }
 
     // Día de la semana (0=domingo, 1=lunes... 6=sábado)
@@ -780,16 +921,23 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       return Math.round(amount / total * 100);
     };
 
+    // Categorías: ¿la reserva se arma por categorías (horario/profesionales propios o varias categorías)?
+    const svcCats = await loadCategories(pool, shopData.id);
+    const segments = buildSegments(svcRows, svcCats);
+    const useChain = svcRows.length > 0 && needsChain(segments);
+    let chainPlan = null;
+
     // Calcular time_end
     const [h, m] = time_start.split(':').map(Number);
     const end = new Date(2000, 0, 1, h, m + duration);
-    const time_end = `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
+    let time_end = `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
 
     // El turno tiene que caer dentro del horario del local y no puede ser una hora que ya pasó
     {
       const startMin = toMin(time_start);
       const ranges = (shopDayRanges(shopData.schedule, date, shopData.special_hours) || []).concat(barberSpecialRanges(shopData, date));
-      if (!ranges.some(r => startMin >= r.from && startMin + duration <= r.to)) {
+      // Con categorías el horario lo valida la cadena (cada categoría tiene el suyo)
+      if (!useChain && !ranges.some(r => startMin >= r.from && startMin + duration <= r.to)) {
         return res.status(400).json({ error: 'Ese horario está fuera del horario de atención. Elegí otro.' });
       }
       if (date === todayLocal && startMin <= toMin(shopTime(shopTz))) {
@@ -848,7 +996,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       const conflictParams = (chosen_barber_id && !anyBarber)
         ? [shopData.id, date, time_end, time_start, parseInt(chosen_barber_id)]
         : [shopData.id, date, time_end, time_start];
-      const conflict = skipGlobalConflict ? { rows: [] } : await pgClient.query(conflictQuery, conflictParams);
+      const conflict = (skipGlobalConflict || useChain) ? { rows: [] } : await pgClient.query(conflictQuery, conflictParams);
       if (conflict.rows.length) {
         await pgClient.query('ROLLBACK');
         pgClient.release();
@@ -895,7 +1043,31 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       // Asignar barbero
       let assignedBarberId = null;
       let assignedBarberCommission = 0;
-      try {
+      if (useChain) {
+        // Reserva por categorías: se arma la cadena completa dentro del lock (cada tramo con su profesional)
+        const bsId = await barberOwnerId(pgClient, shopData);
+        const ctx = await chainContext(pgClient, { shopId: shopData.id, barberShopId: bsId, date, excludeIds: [] });
+        const fixed = (chosen_barber_id && !anyBarber) ? parseInt(chosen_barber_id) : null;
+        chainPlan = planChain(ctx, segments, toMin(time_start), shopData, date, { fixed });
+        if (!chainPlan) {
+          await pgClient.query('ROLLBACK');
+          pgClient.release();
+          return res.status(409).json({ error: 'Ese horario ya no está disponible. Por favor elegí otro.' });
+        }
+        const first = chainPlan[0];
+        const segPrice = (g) => is_member_booking ? 0 : g.services.reduce((t, x) => t + (parseFloat(x.price) || 0), 0);
+        const segCommission = (g, b) => (g.services.length === 1 && g.services[0].commission_pct !== null && g.services[0].commission_pct !== undefined)
+          ? parseInt(g.services[0].commission_pct) : (b ? (parseInt(b.barber_commission_pct) || 50) : 0);
+        chainPlan.forEach(p => { p.price = segPrice(p.seg); p.cost = p.seg.services.reduce((t, x) => t + (parseFloat(x.cost) || 0), 0); p.commission = segCommission(p.seg, p.barber); });
+        // El primer turno usa el flujo normal (seña sobre el total, canjes, mensajes); el resto se crea después
+        assignedBarberId = first.barber ? first.barber.id : null;
+        assignedBarberCommission = first.commission;
+        svcName = first.seg.services.map(x => x.name).join(' + ');
+        svcPrice = first.price; svcCost = first.cost;
+        time_end = hhmmOf(first.to);
+        svcCommissionPct = null;
+      }
+      if (!useChain) try {
         // Barberos de la sucursal (o del enterprise si la sucursal no tiene propios)
         const barberShopId = await barberOwnerId(pgClient, shopData);
 
@@ -991,7 +1163,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       } catch(e) { console.error('autoAssign booking error:', e.message); }
 
       // Sin choque global ("cualquiera" con barberos), el turno tiene que quedar con un barbero libre
-      if (skipGlobalConflict && !assignedBarberId) {
+      if (skipGlobalConflict && !assignedBarberId && !useChain) {
         await pgClient.query('ROLLBACK');
         pgClient.release();
         return res.status(409).json({ error: 'Ningún profesional está libre en ese horario. Elegí otro.' });
@@ -1001,7 +1173,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
       if (assignedBarberId && svcCommissionPct !== null) {
         assignedBarberCommission = svcCommissionPct;
       }
-      if (assignedBarberId) {
+      if (assignedBarberId && !useChain) {
         const blended = blendCommission(assignedBarberCommission);
         if (blended !== null) assignedBarberCommission = blended;
       }
@@ -1013,7 +1185,7 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
                  (SELECT name FROM shops WHERE id = $13::int))   -- nombre del barbero asignado (antes quedaba vacío)
          RETURNING *`,
-        [shopData.id, clientId, client_name.trim(), service_id||null, svcName,
+        [shopData.id, clientId, client_name.trim(), useChain ? chainPlan[0].seg.services[0].id : (service_id||null), svcName,
          svcPrice, svcCost, date, time_start, time_end, apptStatus, redeemInfo,
          assignedBarberId, assignedBarberCommission,
          is_member_booking ? true : false,
@@ -1022,8 +1194,29 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
          senaAmount, requiresSena ? 'pending' : null, senaExpiresAt]
       );
       appt = apptResult;
+      // Reserva por categorías: categoría del primer turno y los demás tramos, enlazados en orden
+      if (useChain) {
+        const firstSvcs = chainPlan[0].seg.services;
+        const chainId = chainPlan.length > 1 ? crypto.randomUUID() : null;
+        await pgClient.query('UPDATE appointments SET category_id=$2, chain_id=$3, chain_pos=$4, service_ids=$5 WHERE id=$1',
+          [appt.rows[0].id, chainPlan[0].seg.cat.id, chainId, chainId ? 0 : null, firstSvcs.length > 1 ? firstSvcs.map(x => x.id) : null]);
+        Object.assign(appt.rows[0], { category_id: chainPlan[0].seg.cat.id, chain_id: chainId, chain_pos: chainId ? 0 : null });
+        for (let i = 1; i < chainPlan.length; i++) {
+          const p = chainPlan[i];
+          await pgClient.query(
+            `INSERT INTO appointments
+               (shop_id, client_id, client_name, service_id, service_ids, service_name, price, cost, date, time_start, time_end, status,
+                barber_id, commission_pct, barber_name, member_booking, membership_id, category_id, chain_id, chain_pos)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,(SELECT name FROM shops WHERE id = $13::int),$15,$16,$17,$18,$19)`,
+            [shopData.id, clientId, client_name.trim(), p.seg.services[0].id, p.seg.services.length > 1 ? p.seg.services.map(x => x.id) : null,
+             p.seg.services.map(x => x.name).join(' + '), p.price, p.cost, date, hhmmOf(p.from), hhmmOf(p.to),
+             'pending', p.barber ? p.barber.id : null, p.commission,
+             is_member_booking ? true : false, (is_member_booking && membership_id) ? parseInt(membership_id) : null,
+             p.seg.cat.id, chainId, i]);
+        }
+      }
       // Turno con varios servicios: se guardan todos (los insumos fijados de cada uno se suman al cobrarlo)
-      if (svcRows.length > 1) {
+      if (svcRows.length > 1 && !useChain) {
         await pgClient.query('UPDATE appointments SET service_ids=$1 WHERE id=$2', [svcRows.map(x => x.id), appt.rows[0].id]);
         appt.rows[0].service_ids = svcRows.map(x => x.id);
       }
@@ -1160,7 +1353,11 @@ router.post('/:slug/reserve', reserveRateLimit, async (req, res) => {
     const barberName = _barberId
       ? (await pool.query('SELECT name FROM shops WHERE id=$1', [_barberId]).catch(() => ({ rows: [] }))).rows[0]?.name || null
       : null;
+    const chainOut = (chainPlan && chainPlan.length > 1)
+      ? chainPlan.map(p => ({ service_name: p.seg.services.map(x => x.name).join(' + '), category: p.seg.cat.name, color: p.seg.cat.color, time_start: hhmmOf(p.from), time_end: hhmmOf(p.to), barber_name: p.barber ? p.barber.name : null }))
+      : null;
     res.status(201).json({
+      chain: chainOut,
       ok: true,
       redeem: redeemInfo,
       // Pidió canjear un premio pero no se pudo (ya no le alcanzan los puntos o el premio no existe)
@@ -1187,7 +1384,7 @@ async function loadManagedAppt(slug, token) {
   const apptId = parseManageToken(token);
   if (!apptId) return null;
   const q = await pool.query(
-    `SELECT a.id, a.shop_id, a.client_id, a.service_id, a.service_ids, a.service_name, a.date::text AS date, a.time_start, a.time_end, a.status, a.barber_id,
+    `SELECT a.id, a.shop_id, a.client_id, a.service_id, a.service_ids, a.service_name, a.chain_id, a.date::text AS date, a.time_start, a.time_end, a.status, a.barber_id,
             b.name AS barber_name, s.name AS shop_name, s.address AS shop_address, s.parent_enterprise_id
        FROM appointments a
        JOIN shops s ON s.id = a.shop_id
@@ -1230,8 +1427,9 @@ router.post('/:slug/turno/:token/cancel', reserveRateLimit, async (req, res) => 
       return res.status(409).json({ error: appt.status === 'cancelled' ? 'Este turno ya estaba cancelado.' : 'Este turno ya no se puede cancelar. Escribile al local.' });
     }
     const upd = await pool.query(
-      `UPDATE appointments SET status='cancelled' WHERE id=$1 AND status IN ('pending','confirmed','waiting_sena') RETURNING id`,
-      [appt.id]
+      `UPDATE appointments SET status='cancelled'
+        WHERE (id=$1 OR ($2::text IS NOT NULL AND chain_id=$2 AND shop_id=$3)) AND status IN ('pending','confirmed','waiting_sena') RETURNING id`,
+      [appt.id, appt.chain_id || null, appt.shop_id]
     );
     if (!upd.rows.length) return res.status(409).json({ error: 'Este turno ya estaba cancelado.' });
 
@@ -1335,14 +1533,24 @@ router.post('/:slug/turno/:token/reschedule', reserveRateLimit, async (req, res)
     // Mismo cálculo de horarios libres que ve el cliente (sin contar su propio turno)
     let avail = null, code = 200;
     await availableHandler(
-      { params: { slug: req.params.slug }, query: { date, turno: req.params.token } },
+      { params: { slug: req.params.slug }, query: { date, turno: req.params.token, _plan_time: time } },
       { status(c) { code = c; return this; }, json(b) { avail = b; return this; } });
     if (code !== 200 || !avail || !Array.isArray(avail.slots)) return res.status(code === 200 ? 500 : code).json({ error: avail?.error || 'No se pudieron revisar los horarios.' });
     if (!avail.slots.includes(time)) return res.status(409).json({ error: 'Ese horario ya no está disponible. Elegí otro.' });
 
     const end = toMin(time) + (parseInt(avail.duration) || 30);
     const timeEnd = `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-    const upd = await pool.query(
+    // Reserva combinada: se mueve cada tramo (puede cambiar el profesional de cada uno)
+    if (appt.chain_id && Array.isArray(avail._plan)) {
+      const ch = await pool.query(`SELECT id FROM appointments WHERE chain_id=$1 AND shop_id=$2 AND status IN ('pending','confirmed','waiting_sena') ORDER BY chain_pos`, [appt.chain_id, appt.shop_id]);
+      for (let i = 0; i < ch.rows.length && i < avail._plan.length; i++) {
+        const p = avail._plan[i];
+        await pool.query(
+          `UPDATE appointments SET date=$2, time_start=$3, time_end=$4, barber_id=$5, barber_name=(SELECT name FROM shops WHERE id=$5::int), reminder_sent_at=NULL WHERE id=$1`,
+          [ch.rows[i].id, date, p.time_start, p.time_end, p.barber_id]);
+      }
+    }
+    const upd = appt.chain_id && Array.isArray(avail._plan) ? { rows: [{ id: appt.id }] } : await pool.query(
       `UPDATE appointments SET date=$2, time_start=$3, time_end=$4, reminder_sent_at=NULL
         WHERE id=$1 AND status IN ('pending','confirmed','waiting_sena') RETURNING id`,
       [appt.id, date, time, timeEnd]);
