@@ -474,7 +474,19 @@ function authDir(shopId) {
   return dir;
 }
 
-// Restaurar sesión desde PostgreSQL — todos los archivos de auth
+// Número vinculado en un creds.json (sin el sufijo de dispositivo), o null
+function _credsOwner(creds) {
+  const id = creds?.me?.id;
+  return id ? String(id).split(':')[0].split('@')[0] : null;
+}
+
+// Restaurar sesión desde PostgreSQL — todos los archivos de auth.
+// La copia de la DB se guarda cada tanto (hasta 10 min de atraso) y las claves de cifrado de cada
+// chat cambian con cada mensaje. Si en este servidor ya están los archivos de la sesión (cortes
+// normales: la conexión se cae y se reconecta sin reiniciar el servicio), esos son los más nuevos
+// y NO se pisan: volver a una copia vieja dejaba las claves atrasadas y los mensajes que entraban
+// al reconectar fallaban con "Bad MAC" (el bot no los leía). La DB se usa solo si no hay archivos
+// locales (servicio recién arrancado) o si son de otro número.
 async function restoreSessionFromDB(shopId) {
   try {
     const result = await pool.query(
@@ -486,6 +498,19 @@ async function restoreSessionFromDB(shopId) {
 
     const dir = authDir(shopId);
     const parsed = JSON.parse(sessionData);
+
+    const credsPath = path.join(dir, 'creds.json');
+    if (fs.existsSync(credsPath)) {
+      let localOwner = null;
+      try { localOwner = _credsOwner(JSON.parse(fs.readFileSync(credsPath, 'utf8'))); } catch (_) {}
+      const dbOwner = _credsOwner(parsed['creds.json']);
+      if (localOwner && localOwner === dbOwner) {
+        console.log(`Baileys: sesion local vigente para shop ${shopId}, no se pisa con la copia de la DB`);
+        return true;
+      }
+      // Archivos de otro número (o ilegibles): se borran para no mezclar claves
+      for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) {} }
+    }
 
     for (const [filename, content] of Object.entries(parsed)) {
       if (isGroupKeyFile(filename)) continue;   // claves de grupos: no se usan (grupos ignorados)
@@ -1006,7 +1031,10 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
 
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      console.log(`Baileys desconectado para shop ${shopId}, código: ${code}`);
+      // Motivo del corte (solo el texto y la etiqueta del error de WhatsApp, nunca claves)
+      const errMsg = String(lastDisconnect?.error?.message || '').slice(0, 80);
+      const errTag = lastDisconnect?.error?.data?.content?.[0]?.tag || lastDisconnect?.error?.data?.tag || '';
+      console.log(`Baileys desconectado para shop ${shopId}, código: ${code}${errMsg ? ` (${errMsg}${errTag ? `, ${errTag}` : ''})` : ''}`);
       statuses[shopId] = 'disconnected';
 
       // 403 = WhatsApp bloqueó el número. Insistir con la sesión bloqueada (antes: 10 reintentos
