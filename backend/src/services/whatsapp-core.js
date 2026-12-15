@@ -411,7 +411,11 @@ async function clearSession(shopId) {
     }
     await pool.query('UPDATE shops SET wpp_connected=FALSE, wpp_session=NULL WHERE id=$1', [shopId]);
     console.log(`Baileys: sesion limpiada en DB para shop ${shopId}`);
+    // Cerrar la conexión que hubiera (por ejemplo, una que todavía muestra QR). Si solo se la
+    // sacaba de la lista seguía viva, y al llegar a su límite de QRs borraba la conexión nueva.
+    const old = sockets[shopId];
     delete sockets[shopId];
+    if (old) { try { old.end?.(undefined); } catch (_) {} }
     delete statuses[shopId];
     delete decryptErrors[shopId];
     delete _connectedAt[shopId];
@@ -1022,6 +1026,15 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
+
+    // Eventos de una conexión que ya no es la actual (reemplazada o cerrada): no tocan nada.
+    if (sockets[shopId] !== sock) {
+      if (qr) { try { sock.end?.(undefined); } catch (_) {} }
+      if (qr || connection === 'open') {
+        console.warn(`[WPP] shop ${shopId}: evento de una conexión vieja (${qr ? 'QR' : connection}) — se ignora`);
+        return;
+      }
+    }
 
     if (qr) {
       // Backoff: contar QRs generados sin escanear
@@ -2197,4 +2210,4 @@ function wppStats() {
   };
 }
 
-module.exports = { __test: { sockets, statuses, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, humanHandledFor, _noteHuman, _noteChat, chatHistory, deafFor, _lastTraffic, _connectedAt, _markOwnId, _isOwnId, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };
+module.exports = { __test: { _setBaileys: (b) => { _baileys = b; }, sockets, statuses, qrAttempts, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, humanHandledFor, _noteHuman, _noteChat, chatHistory, deafFor, _lastTraffic, _connectedAt, _markOwnId, _isOwnId, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };

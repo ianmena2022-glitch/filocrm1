@@ -125,3 +125,50 @@ test('IA: respuesta vacía de uno → prueba con el otro; si fallan los dos, ok=
     global.fetch = realFetch; delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; delete process.env.AI_PROVIDERS; process.env.GROQ_API_KEY = 'test';
   }
 });
+
+// ─── Vincular de nuevo: una conexión vieja que sigue mostrando QR no borra la nueva ──
+test('QR: tras volver a vincular, la conexión vieja no pisa ni borra a la nueva', async () => {
+  const EventEmitter = require('node:events');
+  const made = [];
+  const fakeBaileys = {
+    default: () => {
+      const ev = new EventEmitter();
+      const sock = { ev: { on: (n, f) => ev.on(n, f) }, emit: (n, d) => ev.emit(n, d), ended: false,
+        end() { this.ended = true; }, sendPresenceUpdate: async () => {}, user: { id: '5491100000000:1@s.whatsapp.net' } };
+      made.push(sock); return sock;
+    },
+    DisconnectReason: { loggedOut: 401, restartRequired: 515 },
+    useMultiFileAuthState: async () => ({ state: { creds: {}, keys: {} }, saveCreds: async () => {} }),
+    fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] }),
+    Browsers: { ubuntu: () => ['Ubuntu', 'Chrome', '1'] },
+    makeCacheableSignalKeyStore: (k) => k,
+  };
+  const realQuery = pool.query;
+  pool.query = async () => ({ rows: [], rowCount: 0 });
+  T._setBaileys(fakeBaileys);
+  const SHOP = 777001;
+  try {
+    const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 10)); };
+    const p1 = core.startSession(SHOP).catch(() => {});
+    await until(() => made.length === 1);
+    const a = made[0];
+    a.emit('connection.update', { qr: 'qr-a' });            // el dueño ve el primer QR…
+    await p1;
+    const p2 = core.startSession(SHOP).catch(() => {});      // …y toca "conectar" de nuevo
+    await until(() => made.length === 2);
+    assert.equal(a.ended, true, 'la conexión vieja se cierra al volver a vincular');
+    const b = made[1];
+    assert.notEqual(a, b);
+    await new Promise(r => { b.emit('connection.update', { connection: 'open' }); setTimeout(r, 30); });
+    assert.equal(T.statuses[SHOP], 'connected');
+    for (let i = 0; i < 8; i++) a.emit('connection.update', { qr: 'qr-viejo-' + i }); // la vieja sigue tirando QR
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(T.sockets[SHOP], b, 'la conexión nueva sigue registrada');
+    assert.equal(T.statuses[SHOP], 'connected', 'no queda en límite de QR');
+    assert.equal(T.qrAttempts[SHOP] || 0, 0, 'los QR viejos no cuentan');
+  } finally {
+    pool.query = realQuery;
+    T._setBaileys(null);
+    for (const k of Object.keys(T.sockets)) if (String(k) === String(SHOP)) delete T.sockets[k];
+  }
+});
