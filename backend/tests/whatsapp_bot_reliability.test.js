@@ -69,3 +69,59 @@ test('IA caída con una consulta del negocio: respuesta de respaldo con el link,
     assert.ok(ai.aiHealth().fail >= 1);
   } finally { global.fetch = realFetch; }
 });
+
+// ─── Gemini primero, Groq de respaldo ─────────────────────────────────────
+const resp = (status, body, headers = {}) => ({
+  ok: status >= 200 && status < 300, status,
+  headers: { get: (k) => headers[k.toLowerCase()] ?? null },
+  json: async () => body, text: async () => JSON.stringify(body),
+});
+const chatOk = (content) => resp(200, { choices: [{ message: { content }, finish_reason: 'stop' }] });
+
+test('IA: elige el Flash-Lite estable más nuevo', () => {
+  assert.equal(ai.pickGeminiModel(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview-06', 'gemini-3.1-flash-lite-tts']), 'gemini-3.1-flash-lite');
+  assert.equal(ai.pickGeminiModel(['gemini-3.5-flash-lite-preview']), 'gemini-3.5-flash-lite-preview');
+  assert.equal(ai.pickGeminiModel(['gemini-2.5-pro']), null);
+});
+
+test('IA: usa Gemini y, si se queda sin cupo, contesta Groq', async () => {
+  process.env.GEMINI_API_KEY = 'g'; process.env.GROQ_API_KEY = 'q'; process.env.GEMINI_MODEL = 'gemini-test-flash-lite';
+  const realFetch = global.fetch; const calls = [];
+  try {
+    global.fetch = async (url) => { calls.push(new URL(url).host); return /googleapis/.test(url) ? chatOk('desde gemini') : chatOk('desde groq'); };
+    let r = await ai.llmChat({ messages: [{ role: 'user', content: 'hola' }], max_tokens: 50 });
+    assert.equal(r.provider, 'gemini');
+    assert.equal((await r.json()).choices[0].message.content, 'desde gemini');
+
+    calls.length = 0;
+    global.fetch = async (url) => /googleapis/.test(url)
+      ? resp(429, { error: 'quota' }, { 'retry-after': '3600' })
+      : chatOk('desde groq');
+    r = await ai.llmChat({ messages: [{ role: 'user', content: 'hola' }] });
+    assert.equal(r.provider, 'groq');
+    // Gemini queda en pausa: la próxima va directo a Groq
+    calls.length = 0;
+    global.fetch = async (url) => { calls.push(new URL(url).host); return chatOk('desde groq'); };
+    r = await ai.llmChat({ messages: [{ role: 'user', content: 'hola' }] });
+    assert.equal(r.provider, 'groq');
+    assert.deepEqual(calls, ['api.groq.com']);
+  } finally {
+    global.fetch = realFetch; delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; process.env.GROQ_API_KEY = 'test';
+  }
+});
+
+test('IA: respuesta vacía de uno → prueba con el otro; si fallan los dos, ok=false', async () => {
+  process.env.GEMINI_API_KEY = 'g2'; process.env.GROQ_API_KEY = 'q'; process.env.GEMINI_MODEL = 'x'; process.env.AI_PROVIDERS = 'groq,gemini';
+  const realFetch = global.fetch;
+  ai._testReset();
+  try {
+    global.fetch = async (url) => /groq/.test(url) ? chatOk('') : chatOk('gemini salva');
+    let r = await ai.llmChat({ messages: [{ role: 'user', content: 'hola' }] });
+    assert.equal(r.provider, 'gemini');
+    global.fetch = async () => resp(500, { error: 'down' });
+    r = await ai.llmChat({ messages: [{ role: 'user', content: 'hola' }] });
+    assert.equal(r.ok, false);
+  } finally {
+    global.fetch = realFetch; delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; delete process.env.AI_PROVIDERS; process.env.GROQ_API_KEY = 'test';
+  }
+});

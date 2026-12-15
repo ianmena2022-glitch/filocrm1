@@ -21,7 +21,7 @@ function _aiFail(where, detail) {
   _aiStats.lastError = `${where}: ${String(detail).slice(0, 200)}`; _aiStats.lastErrorAt = new Date().toISOString();
   console.error(`[AI] ❌ falla en ${where}: ${String(detail).slice(0, 200)}${_aiStats.consecutiveFails >= 3 ? ` (${_aiStats.consecutiveFails} seguidas: el bot no está pudiendo responder)` : ''}`);
 }
-function aiHealth() { return { ..._aiStats }; }
+function aiHealth() { return { ..._aiStats, providers: aiProviders().map(p => p.name), lastProvider: _lastProvider, blockedUntil: { ..._aiBlockedUntil } }; }
 
 // Historial de conversaciones en memoria
 const conversations  = {};
@@ -87,7 +87,7 @@ function hasActiveConversation(shopId, phone) {
 // Cupo de la IA: Groq corta con 429 cuando se pasa el límite por minuto (se reintenta una vez si
 // la espera es corta) o el límite del día (se deja de llamar hasta que se renueva, y el bot usa
 // la respuesta de respaldo en vez de quedarse mudo).
-let _aiBlockedUntil = 0;
+const _aiBlockedUntil = Object.create(null);   // host → ms
 const _parseWait = (v) => {
   if (!v) return 0;
   const n = Number(v); if (Number.isFinite(n)) return n * 1000;
@@ -95,9 +95,12 @@ const _parseWait = (v) => {
   while ((m = re.exec(String(v)))) ms += parseFloat(m[1]) * ({ ms: 1, s: 1000, m: 60000, h: 3600000 })[m[2]];
   return ms;
 };
+const _hostOf = (url) => { try { return new URL(url).host; } catch (_) { return url; } };
 async function fetchWithTimeout(url, options, timeoutMs = 10000, _retried = false) {
-  if (Date.now() < _aiBlockedUntil) {
-    throw new Error(`IA sin cupo hasta las ${new Date(_aiBlockedUntil).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit' })}`);
+  const host = _hostOf(url);
+  if (Date.now() < (_aiBlockedUntil[host] || 0)) {
+    const e = new Error(`IA (${host}) sin cupo hasta las ${new Date(_aiBlockedUntil[host]).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit' })}`);
+    e.code = 'AI_NO_QUOTA'; throw e;
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -119,14 +122,94 @@ async function fetchWithTimeout(url, options, timeoutMs = 10000, _retried = fals
       return fetchWithTimeout(url, options, timeoutMs, true);
     }
     const dayWait = dayLeft === 0 ? _parseWait(h?.get?.('x-ratelimit-reset-requests')) : 0;
-    _aiBlockedUntil = Date.now() + Math.max(wait, dayWait, 15000);
-    console.error(`[AI] ❌ sin cupo en Groq (${dayLeft === 0 ? 'límite del día' : 'límite por minuto'}) — se pausa la IA ${Math.round((_aiBlockedUntil - Date.now()) / 60000)} min`);
+    _aiBlockedUntil[host] = Date.now() + Math.max(wait, dayWait, 15000);
+    console.error(`[AI] ❌ sin cupo en ${host} (${dayLeft === 0 ? 'límite del día' : 'límite por minuto'}) — se pausa ${Math.round((_aiBlockedUntil[host] - Date.now()) / 60000)} min`);
   } else if (response.ok) {
     const left = parseInt(response.headers?.get?.('x-ratelimit-remaining-requests'));
-    if (Number.isFinite(left) && left <= 20 && left % 5 === 0) console.warn(`[AI] ⚠️ quedan ${left} consultas de IA en el cupo del día de Groq`);
+    if (Number.isFinite(left) && left <= 20 && left % 5 === 0) console.warn(`[AI] ⚠️ quedan ${left} consultas en el cupo del día de ${host}`);
   }
   return response;
 }
+
+// ─── Proveedores de IA ───────────────────────────────────────────────────────
+// Gemini (Google, cupo gratis más grande) primero y Groq de respaldo: si uno se queda sin cupo,
+// falla o devuelve vacío, se usa el otro. Las dos hablan el formato de OpenAI.
+//   GEMINI_API_KEY (+ GEMINI_MODEL opcional; si no, se elige el Flash-Lite más nuevo disponible)
+//   GROQ_API_KEY   (+ GROQ_MODEL / GROQ_MODEL_CHAT)
+//   AI_PROVIDERS=groq,gemini para cambiar el orden
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
+let _geminiModel = process.env.GEMINI_MODEL || null;
+let _geminiModelAt = 0;
+async function geminiModel() {
+  if (process.env.GEMINI_MODEL) return process.env.GEMINI_MODEL;
+  if (_geminiModel && Date.now() - _geminiModelAt < 12 * 3600 * 1000) return _geminiModel;
+  try {
+    const r = await fetchWithTimeout(`${GEMINI_BASE}/models`, { headers: { Authorization: `Bearer ${process.env.GEMINI_API_KEY}` } }, 8000);
+    if (r.ok) {
+      const ids = ((await r.json()).data || []).map(m => String(m.id || '').replace(/^models\//, ''));
+      const pick = pickGeminiModel(ids);
+      if (pick) { _geminiModel = pick; _geminiModelAt = Date.now(); console.log(`[AI] Gemini: modelo ${pick}`); }
+    } else {
+      console.error(`[AI] Gemini: no se pudo listar modelos (HTTP ${r.status})`);
+    }
+  } catch (e) { console.error('[AI] Gemini: no se pudo listar modelos:', e.message); }
+  return _geminiModel || 'gemini-2.5-flash-lite';
+}
+// El Flash-Lite estable más nuevo (sin preview/experimental ni variantes de audio/imagen)
+function pickGeminiModel(ids) {
+  const ok = ids.filter(id => /^gemini-[\d.]+-flash-lite$/.test(id));
+  const pool_ = ok.length ? ok : ids.filter(id => /^gemini-[\d.]+-flash-lite/.test(id) && !/(tts|image|audio|live|exp)/.test(id));
+  const ver = (id) => parseFloat((id.match(/gemini-([\d.]+)/) || [])[1] || 0);
+  return pool_.sort((a, b) => ver(b) - ver(a) || a.length - b.length)[0] || null;
+}
+
+function aiProviders() {
+  const all = {
+    gemini: process.env.GEMINI_API_KEY ? { name: 'gemini', url: `${GEMINI_BASE}/chat/completions`, key: process.env.GEMINI_API_KEY } : null,
+    groq: process.env.GROQ_API_KEY ? { name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY } : null,
+  };
+  const order = String(process.env.AI_PROVIDERS || 'gemini,groq').split(',').map(x => x.trim().toLowerCase());
+  return order.map(n => all[n]).filter(Boolean);
+}
+const hasAI = () => aiProviders().length > 0;
+
+// Pide una respuesta de chat al primer proveedor que conteste bien. Devuelve un objeto con la
+// forma de una respuesta de fetch (ok, status, json(), text()) para no cambiar a quien llama.
+async function llmChat(payload, timeoutMs = 10000) {
+  const provs = aiProviders();
+  let last = { status: 0, body: 'sin proveedor de IA configurado' };
+  for (const p of provs) {
+    try {
+      const body = p.name === 'gemini'
+        ? { ...payload, model: await geminiModel(), max_tokens: Math.max(payload.max_tokens || 0, 800) }
+        : { ...payload, model: GROQ_MODEL_CHAT, ...REASONING(GROQ_MODEL_CHAT) };
+      const r = await fetchWithTimeout(p.url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }, timeoutMs);
+      if (!r.ok) {
+        last = { status: r.status, body: (await r.text().catch(() => '')).slice(0, 200) };
+        console.warn(`[AI] ${p.name} respondió HTTP ${r.status}${provs.length > 1 ? ' — se prueba con el siguiente' : ''}`);
+        continue;
+      }
+      const data = await r.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (!content || !String(content).trim()) {
+        last = { status: 200, body: `respuesta vacía (${data.choices?.[0]?.finish_reason})` };
+        console.warn(`[AI] ${p.name} devolvió una respuesta vacía${provs.length > 1 ? ' — se prueba con el siguiente' : ''}`);
+        continue;
+      }
+      _lastProvider = p.name;
+      return { ok: true, status: 200, provider: p.name, json: async () => data, text: async () => JSON.stringify(data) };
+    } catch (e) {
+      last = { status: 0, body: e.message };
+      console.warn(`[AI] ${p.name} falló: ${e.message}${provs.length > 1 ? ' — se prueba con el siguiente' : ''}`);
+    }
+  }
+  return { ok: false, status: last.status, json: async () => ({}), text: async () => last.body };
+}
+let _lastProvider = null;
 
 // Clasificación contextual con IA
 // strict=true: solo responder si intención clara (primer mensaje)
@@ -162,24 +245,12 @@ En conversaciones activas, saludos y respuestas cortas como "ok", "gracias" o pr
 
 Respondé ÚNICAMENTE "true" o "false".`;
 
-    const response = await fetchWithTimeout(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: GROQ_MODEL_CHAT,
-          messages: [
+    const response = await llmChat({ messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: _withHistory(text, history) }
           ],
           max_tokens: 200,
-          temperature: 0,
-          ...REASONING(GROQ_MODEL_CHAT),
-        })
-      },
-      8000
-    );
+          temperature: 0 }, 8000);
     if (!response.ok) { _aiFail('clasificador', `HTTP ${response.status} ${(await response.text().catch(() => '')).slice(0, 150)}`); return false; }
     const data = await response.json();
     const answer = data.choices?.[0]?.message?.content?.trim().toLowerCase();
@@ -308,15 +379,7 @@ Profesional y cercano. Usá "vos". Máximo 3 líneas por mensaje. Sin markdown, 
   ];
 
   try {
-    const response = await fetchWithTimeout(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: GROQ_MODEL_CHAT, messages, max_tokens: 400, temperature: 0.7, ...REASONING(GROQ_MODEL_CHAT) })
-      },
-      12000
-    );
+    const response = await llmChat({ messages, max_tokens: 400, temperature: 0.7 }, 12000);
     if (!response.ok) return null;
     const data  = await response.json();
     const reply = data.choices?.[0]?.message?.content?.trim();
@@ -366,8 +429,8 @@ async function getAIResponse(shopId, phone, userMessage, opts = {}) {
 
 async function _getAIResponseImpl(shopId, phone, userMessage, opts = {}) {
   const history = opts.history || [];
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) { console.error('GROQ_API_KEY no configurada'); return null; }
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
+  if (!hasAI()) { console.error('[AI] no hay GEMINI_API_KEY ni GROQ_API_KEY configuradas'); return null; }
 
   // Si el que escribe es un prospecto Y NO es cliente del shop, usar el responder de ventas
   try {
@@ -429,21 +492,9 @@ async function _getAIResponseImpl(shopId, phone, userMessage, opts = {}) {
   if (conversations[key].length > 10) conversations[key] = conversations[key].slice(-10);
 
   try {
-    const response = await fetchWithTimeout(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: GROQ_MODEL_CHAT,
-          messages: [{ role: 'system', content: context }, ...conversations[key]],
+    const response = await llmChat({ messages: [{ role: 'system', content: context }, ...conversations[key]],
           max_tokens: 400,
-          temperature: 0.7,
-          ...REASONING(GROQ_MODEL_CHAT),
-        })
-      },
-      12000 // 12s timeout para respuesta principal
-    );
+          temperature: 0.7 }, 12000);
 
     if (!response.ok) {
       _aiFail('respuesta', `HTTP ${response.status} ${(await response.text().catch(() => '')).slice(0, 150)}`);
@@ -499,8 +550,7 @@ const TONE = `Escribí en español rioplatense profesional. Usá "vos", sé cál
 const AI_TEXT_TYPES = new Set(['sillon_libre', 'rescate', 'rescate_auto']);
 
 async function generateMessage(shopId, type, context) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
+  if (!hasAI()) return null;
   if (!AI_TEXT_TYPES.has(type) && process.env.WPP_AI_TEXTS !== '1') return null;   // el que llama usa el texto fijo
 
   const prompts = {
@@ -522,21 +572,9 @@ async function generateMessage(shopId, type, context) {
   if (!prompt) return null;
 
   try {
-    const response = await fetchWithTimeout(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: GROQ_MODEL_CHAT,
-          messages: [{ role: 'user', content: prompt }],
+    const response = await llmChat({ messages: [{ role: 'user', content: prompt }],
           max_tokens: 400,
-          temperature: 0.8,
-          ...REASONING(GROQ_MODEL_CHAT),
-        })
-      },
-      10000
-    );
+          temperature: 0.8 }, 10000);
     if (!response.ok) return null;
     const data = await response.json();
     return data.choices?.[0]?.message?.content?.trim() || null;
@@ -603,8 +641,7 @@ Solo el JSON, sin texto extra.`;
 
 // Verificar comprobante desde texto extraído de PDF
 async function verifyComprobanteFromText(pdfText, expected) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
+  if (!hasAI()) return null;
 
   const prompt = `Analizá este texto extraído de un comprobante de transferencia bancaria y respondé ÚNICAMENTE con un JSON con este formato exacto:
 {
@@ -626,17 +663,9 @@ ${pdfText.slice(0, 2000)}
 Solo el JSON, sin texto extra.`;
 
   try {
-    const response = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: GROQ_MODEL_CHAT,
-        messages: [{ role: 'user', content: prompt }],
+    const response = await llmChat({ messages: [{ role: 'user', content: prompt }],
         max_tokens: 400,
-        temperature: 0,
-        ...REASONING(GROQ_MODEL_CHAT),
-      })
-    }, 20000);
+        temperature: 0 }, 20000);
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
       console.error(`[AI] verifyComprobanteFromText API error ${response.status}: ${errBody}`);
@@ -695,6 +724,7 @@ function _testReset() {
   for (const k of Object.keys(rateLimiter))    delete rateLimiter[k];
   for (const k of Object.keys(rateLimitWarned))delete rateLimitWarned[k];
   for (const k of Object.keys(convLocks))      delete convLocks[k];
+  for (const k of Object.keys(_aiBlockedUntil)) delete _aiBlockedUntil[k];
 }
 
 module.exports = {
@@ -702,4 +732,4 @@ module.exports = {
   verifyComprobante, verifyComprobanteFromText, getLastUserMessage,
   // Pure helpers expuestos para tests
   looksLikeBarberia, checkRateLimit,
-  _testPushUserMessage, _testReset, aiHealth, _withHistory };
+  _testPushUserMessage, _testReset, aiHealth, _withHistory, llmChat, pickGeminiModel, aiProviders };
