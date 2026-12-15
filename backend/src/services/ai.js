@@ -6,6 +6,11 @@ const pool = require('../db/pool');
 // y responder conversacionalmente en español sobre contexto de negocio.
 const GROQ_MODEL        = process.env.GROQ_MODEL        || 'openai/gpt-oss-20b';
 const GROQ_MODEL_CHAT   = process.env.GROQ_MODEL_CHAT   || GROQ_MODEL;
+// gpt-oss "piensa" antes de contestar y ese razonamiento se descuenta de max_tokens. Con el
+// tope de 5 del clasificador se gastaba todo pensando y la respuesta llegaba vacía: todos los
+// mensajes se descartaban como "no son del negocio" y el bot no contestaba. Razonamiento corto
+// y oculto, y topes con margen.
+const REASONING = (model) => /gpt-oss/i.test(model) ? { reasoning_effort: 'low', include_reasoning: false } : {};
 
 // Historial de conversaciones en memoria
 const conversations  = {};
@@ -118,8 +123,9 @@ Respondé ÚNICAMENTE "true" o "false".`;
             { role: 'system', content: systemPrompt },
             { role: 'user', content: `Mensaje: "${text}"` }
           ],
-          max_tokens: 5,
+          max_tokens: 200,
           temperature: 0,
+          ...REASONING(GROQ_MODEL_CHAT),
         })
       },
       8000
@@ -127,6 +133,9 @@ Respondé ÚNICAMENTE "true" o "false".`;
     if (!response.ok) return false;
     const data = await response.json();
     const answer = data.choices?.[0]?.message?.content?.trim().toLowerCase();
+    if (answer !== 'true' && answer !== 'false') {
+      console.warn(`[AI] clasificador devolvió algo inesperado (${JSON.stringify(answer)}, ${data.choices?.[0]?.finish_reason})`);
+    }
     return answer === 'true';
   } catch (e) {
     console.error('[AI] Error clasificando mensaje:', e.message);
@@ -253,7 +262,7 @@ Profesional y cercano. Usá "vos". Máximo 3 líneas por mensaje. Sin markdown, 
       {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: GROQ_MODEL_CHAT, messages, max_tokens: 200, temperature: 0.7 })
+        body: JSON.stringify({ model: GROQ_MODEL_CHAT, messages, max_tokens: 400, temperature: 0.7, ...REASONING(GROQ_MODEL_CHAT) })
       },
       12000
     );
@@ -376,8 +385,9 @@ async function _getAIResponseImpl(shopId, phone, userMessage) {
         body: JSON.stringify({
           model: GROQ_MODEL_CHAT,
           messages: [{ role: 'system', content: context }, ...conversations[key]],
-          max_tokens: 200,
+          max_tokens: 400,
           temperature: 0.7,
+          ...REASONING(GROQ_MODEL_CHAT),
         })
       },
       12000 // 12s timeout para respuesta principal
@@ -436,8 +446,9 @@ async function generateMessage(shopId, type, context) {
         body: JSON.stringify({
           model: GROQ_MODEL_CHAT,
           messages: [{ role: 'user', content: prompt }],
-          max_tokens: 200,
+          max_tokens: 400,
           temperature: 0.8,
+          ...REASONING(GROQ_MODEL_CHAT),
         })
       },
       10000
@@ -537,8 +548,9 @@ Solo el JSON, sin texto extra.`;
       body: JSON.stringify({
         model: GROQ_MODEL_CHAT,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 200,
+        max_tokens: 400,
         temperature: 0,
+        ...REASONING(GROQ_MODEL_CHAT),
       })
     }, 20000);
     if (!response.ok) {

@@ -51,3 +51,24 @@ test('sin sesión en la DB (desvinculado): no hay nada que restaurar', async () 
   dbHas(null);
   assert.equal(await restoreSessionFromDB(4), false);
 });
+
+// Mensajes que llegaron en cola durante un corte ("append")
+const { offlineToAnswer } = core.__test;
+const NOW = Date.UTC(2026, 11, 15, 18, 0, 0);
+const msg = (jid, fromMe, minAgo) => ({ key: { remoteJid: jid, fromMe, id: `${jid}-${minAgo}` }, messageTimestamp: Math.floor(NOW / 1000) - minAgo * 60 });
+
+test('cola del corte: se atienden los mensajes recientes de clientes', () => {
+  const out = offlineToAnswer([msg('a@lid', false, 2), msg('b@lid', false, 40), msg('c@lid', true, 1)], NOW);
+  assert.deepEqual(out.map(m => m.key.remoteJid), ['a@lid']);
+});
+
+test('cola del corte: si el local ya contestó a mano después, el bot no se mete', () => {
+  const out = offlineToAnswer([msg('a@lid', false, 5), msg('a@lid', true, 3), msg('b@lid', true, 6), msg('b@lid', false, 4)], NOW);
+  assert.deepEqual(out.map(m => m.key.remoteJid), ['b@lid']);
+});
+
+test('cola del corte: acepta la hora como Long de protobuf', () => {
+  const m = msg('a@lid', false, 1); const ts = m.messageTimestamp;
+  m.messageTimestamp = { toNumber: () => ts };
+  assert.equal(offlineToAnswer([m], NOW).length, 1);
+});

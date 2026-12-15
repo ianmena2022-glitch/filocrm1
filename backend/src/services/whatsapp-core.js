@@ -480,6 +480,26 @@ function _credsOwner(creds) {
   return id ? String(id).split(':')[0].split('@')[0] : null;
 }
 
+// De los mensajes que llegaron en cola tras un corte ("append"), los que el bot debe atender:
+// de un cliente (no nuestros), de los últimos OFFLINE_REPLY_MAX_MIN minutos, y sin una respuesta
+// del local más nueva en el mismo chat (si ya contestó a mano, el bot no se mete).
+const OFFLINE_REPLY_MAX_MIN = 15;
+const _tsSec = (t) => (t && typeof t === 'object' && typeof t.toNumber === 'function') ? t.toNumber() : Number(t || 0);
+function offlineToAnswer(messages, nowMs = Date.now()) {
+  const lastFromMe = {};
+  for (const m of messages) {
+    if (!m?.key?.fromMe) continue;
+    const jid = m.key.remoteJid; const ts = _tsSec(m.messageTimestamp);
+    if (ts > (lastFromMe[jid] || 0)) lastFromMe[jid] = ts;
+  }
+  return messages.filter(m => {
+    if (!m?.key || m.key.fromMe) return false;
+    const ts = _tsSec(m.messageTimestamp);
+    if (!ts || nowMs / 1000 - ts > OFFLINE_REPLY_MAX_MIN * 60) return false;
+    return !(lastFromMe[m.key.remoteJid] >= ts);
+  });
+}
+
 // Restaurar sesión desde PostgreSQL — todos los archivos de auth.
 // La copia de la DB se guarda cada tanto (hasta 10 min de atraso) y las claves de cifrado de cada
 // chat cambian con cada mensaje. Si en este servidor ya están los archivos de la sesión (cortes
@@ -1111,8 +1131,16 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     _touch(shopId); // mantiene viva la sesión mientras llegue tráfico
     const firstJid = messages[0]?.key?.remoteJid || 'unknown';
     const fromMe = messages[0]?.key?.fromMe;
-    console.log(`[WPP] upsert type=${type} count=${messages.length} fromMe=${fromMe} jid=${firstJid}`);
-    if (type !== 'notify') return;
+    console.log(`[WPP] upsert shop=${shopId} type=${type} count=${messages.length} fromMe=${fromMe} jid=${firstJid}`);
+    if (type === 'append') {
+      // Mensajes que WhatsApp tenía en cola mientras la conexión estaba caída (se corta cerca de
+      // una vez por hora y tarda 1-2 min en volver): llegan como "append" y antes se ignoraban,
+      // así que el bot no contestaba a quien escribía en ese rato. Se atienden solo los recientes
+      // y si el local no le contestó a mano después.
+      messages = offlineToAnswer(messages);
+      if (!messages.length) return;
+      console.log(`[WPP] shop=${shopId}: ${messages.length} mensaje(s) recibidos durante el corte, se atienden`);
+    } else if (type !== 'notify') return;
 
     for (const msg of messages) {
       try {
@@ -1238,7 +1266,7 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
         }
 
         const msgKeys = msgContent ? Object.keys(msgContent) : [];
-        console.log(`[WPP] Mensaje de ${phone} - keys: ${msgKeys.join(', ')}`);
+        console.log(`[WPP] shop=${shopId} Mensaje de ${phone} - keys: ${msgKeys.join(', ')}`);
 
         if (msgKeys.length === 0) {
           console.log(`[WPP] Mensaje vacío de ${phone} — ignorando`);
@@ -1970,4 +1998,4 @@ function wppStats() {
   };
 }
 
-module.exports = { __test: { sockets, statuses, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };
+module.exports = { __test: { sockets, statuses, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };

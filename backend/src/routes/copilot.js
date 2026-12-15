@@ -338,7 +338,9 @@ router.post('/chat', auth, async (req, res) => {
         model: GROQ_MODEL,
         messages: [{ role: 'system', content: systemPrompt }, ...trimmed],
         max_tokens: 400,
-        temperature: 0.3
+        temperature: 0.3,
+        // gpt-oss: razonamiento corto y oculto (si no, se come el tope de tokens)
+        ...(/gpt-oss/i.test(GROQ_MODEL) ? { reasoning_effort: 'low', include_reasoning: false } : {})
       })
     });
 
