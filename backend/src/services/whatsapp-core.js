@@ -257,6 +257,7 @@ function startHealthCheck(shopId) {
       healthFailures[shopId] = 0;
       healthTicks[shopId] = (healthTicks[shopId] || 0) + 1;
       if (healthTicks[shopId] % 5 === 0) await saveSessionToDB(shopId);
+      if (healthTicks[shopId] % 15 === 0) _checkDeaf(shopId).catch(() => {});
     } catch (e) {
       healthFailures[shopId] = (healthFailures[shopId] || 0) + 1;
       console.warn(`[WPP health] shop ${shopId} fallo ${healthFailures[shopId]}/2: ${e.message}`);
@@ -346,10 +347,12 @@ wppGuard.setOnRecord((shopId, day) => {
 });
 if (process.env.NODE_ENV !== 'test') setTimeout(() => { _ensureWppCounters(); }, 5000).unref?.();
 
-// Reconexiones automáticas: un servidor que se reconecta a los 5 segundos cada vez que se corta
-// (varias veces por hora) parece un bot. Se cuentan los cortes de la última hora y cuantos más
-// hubo, más se espera antes de volver a conectar (con algo de azar, como haría una persona).
-const DROP_WINDOW_MS = 60 * 60 * 1000;
+// Reconexiones automáticas. WhatsApp corta la conexión sola más o menos una vez por hora (error
+// de stream sin código: en Baileys < 7.2 llega como 500) y WhatsApp Web se reconecta enseguida.
+// Esperar minutos en ese caso dejaba al número sin bot y sin envíos. Ahora el primer corte se
+// reconecta a los ~5 s; si se corta varias veces seguidas (últimos 20 min), se espera cada vez
+// más (con algo de azar), para no insistir como un bot con una conexión rota.
+const DROP_WINDOW_MS = 20 * 60 * 1000;
 const _recentDrops = Object.create(null);   // shopId → [timestamps de cortes de la última hora]
 function recordDrop(shopId, now = Date.now()) {
   const list = (_recentDrops[shopId] || []).filter(t => now - t < DROP_WINDOW_MS);
@@ -361,11 +364,12 @@ function recordDrop(shopId, now = Date.now()) {
 function recentDrops(shopId, now = Date.now()) {
   return (_recentDrops[shopId] || []).filter(t => now - t < DROP_WINDOW_MS).length;
 }
-// drops: cortes en la última hora (incluido este) · attempt: intentos seguidos sin lograr conectar
+// drops: cortes en los últimos 20 min (incluido este) · attempt: intentos seguidos sin conectar
 function reconnectDelayMs(drops, attempt = 1, rand = Math.random) {
-  // 1 corte: ~20 s · 2: ~2 min · 3: ~5 min · 4: ~15 min · 5 o más: ~30 min
-  const byDrops = [20000, 2 * 60000, 5 * 60000, 15 * 60000, 30 * 60000][Math.min(Math.max(drops, 1), 5) - 1];
-  const byAttempt = Math.min(20000 * 2 ** Math.max(0, attempt - 1), 30 * 60000);
+  // 1 corte: ~5 s · 2: ~30 s · 3: ~2 min · 4: ~10 min · 5 o más: ~30 min
+  const byDrops = [5000, 30000, 2 * 60000, 10 * 60000, 30 * 60000][Math.min(Math.max(drops, 1), 5) - 1];
+  // intentos fallidos seguidos: 5 s, 15 s, 45 s, 2¼ min… hasta 30 min
+  const byAttempt = Math.min(5000 * 3 ** Math.max(0, attempt - 1), 30 * 60000);
   const base = Math.max(byDrops, byAttempt);
   return Math.round(base * (0.8 + rand() * 0.4));  // ±20 %
 }
@@ -373,7 +377,7 @@ function reconnectDelayMs(drops, attempt = 1, rand = Math.random) {
 function reconnectAfterDrop(shopId, attempt = 1) {
   const drops = recordDrop(shopId);
   const delay = reconnectDelayMs(drops, attempt);
-  console.log(`[WPP] Shop ${shopId}: ${drops} corte(s) en la última hora — reconectando en ${Math.round(delay / 1000)}s`);
+  console.log(`[WPP] Shop ${shopId}: ${drops} corte(s) en los últimos 20 min — reconectando en ${Math.round(delay / 1000)}s`);
   scheduleReconnect(shopId, delay);
   return delay;
 }
@@ -410,6 +414,9 @@ async function clearSession(shopId) {
     delete sockets[shopId];
     delete statuses[shopId];
     delete decryptErrors[shopId];
+    delete _connectedAt[shopId];
+    delete _lastTraffic[shopId];
+    delete _deafAlertAt[shopId];
     // Reset backoff al limpiar manualmente
     delete qrAttempts[shopId];
     delete qrCooldownUntil[shopId];
@@ -930,8 +937,24 @@ async function handleComprobanteMedia(shopId, phone, remoteJid, sock, mediaType,
 // Conectar o reconectar WhatsApp
 // Todo lo que pase dentro de la conexión (incluidos los mensajes de la librería de cifrado)
 // queda asociado a este negocio, para poder decir en los logs de qué negocio vienen.
+// Conexiones que se están armando (todavía sin socket): para no abrir una segunda en paralelo
+const _connectingNow = Object.create(null);
 function connect(shopId, onQR, onConnected, onDisconnected) {
-  return _quietSignal.shopContext.run({ shopId }, () => _connect(shopId, onQR, onConnected, onDisconnected));
+  _connectingNow[shopId] = true;
+  return _quietSignal.shopContext.run({ shopId }, () => _connect(shopId, onQR, onConnected, onDisconnected))
+    .finally(() => { delete _connectingNow[shopId]; });
+}
+
+// Versión de WhatsApp Web: se consulta como mucho cada 12 h. Antes se pedía a internet en cada
+// reconexión; si esa consulta tardaba o fallaba, la reconexión se demoraba o se caía.
+let _waVer = null;
+async function _waVersion(fetchLatest) {
+  if (_waVer && Date.now() - _waVer.at < 12 * 3600 * 1000) return _waVer.version;
+  try {
+    const r = await Promise.race([fetchLatest(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+    if (r?.version) _waVer = { version: r.version, at: Date.now() };
+  } catch (e) { console.warn('[WPP] no se pudo consultar la versión de WhatsApp Web:', e.message); }
+  return _waVer?.version;   // undefined → Baileys usa la que trae incluida
 }
 
 async function _connect(shopId, onQR, onConnected, onDisconnected) {
@@ -942,7 +965,15 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
 
   const dir = authDir(shopId);
   const { state, saveCreds } = await useMultiFileAuthState(dir);
-  const { version } = await fetchLatestBaileysVersion();
+  const version = await _waVersion(fetchLatestBaileysVersion);
+
+  // Si quedó una conexión anterior de este número, se cierra antes de abrir otra: dos conexiones
+  // a la vez con las mismas claves se pisan (440) y rompen el cifrado (Bad MAC).
+  const prev = sockets[shopId];
+  if (prev) {
+    delete sockets[shopId];
+    try { prev.end?.(undefined); } catch (_) {}
+  }
 
   const sock = makeWASocket({
     version,
@@ -1016,6 +1047,7 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     if (connection === 'open') {
       console.log(`Baileys conectado para shop ${shopId}`);
       statuses[shopId] = 'connected';
+      if (!_connectedAt[shopId]) _connectedAt[shopId] = Date.now();
       qrCodes[shopId]  = null;
       delete qrAttempts[shopId];
       delete qrCooldownUntil[shopId];
@@ -1050,6 +1082,13 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     }
 
     if (connection === 'close') {
+      // Una conexión que ya fue reemplazada o cerrada a propósito (zombie, límite de QR, apagado
+      // del servidor, desconexión manual): su cierre no debe disparar otra reconexión. Antes
+      // esto generaba reconexiones dobles y que se siguieran pidiendo QR después del límite.
+      if (sockets[shopId] !== sock) {
+        console.log(`[WPP] shop ${shopId}: se cerró una conexión vieja (ya reemplazada o cerrada a propósito)`);
+        return;
+      }
       const code = lastDisconnect?.error?.output?.statusCode;
       // Motivo del corte (solo el texto y la etiqueta del error de WhatsApp, nunca claves)
       const errMsg = String(lastDisconnect?.error?.message || '').slice(0, 80);
@@ -1132,6 +1171,24 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     const firstJid = messages[0]?.key?.remoteJid || 'unknown';
     const fromMe = messages[0]?.key?.fromMe;
     console.log(`[WPP] upsert shop=${shopId} type=${type} count=${messages.length} fromMe=${fromMe} jid=${firstJid}`);
+    _lastTraffic[shopId] = Date.now();
+    // Lo que el dueño escribe a mano desde el celular (no lo mandó FILO): ese chat lo atiende él
+    for (const m of messages) {
+      try {
+        if (!m?.key?.fromMe || _isOwnId(shopId, m.key.id)) continue;
+        const rj = m.key.remoteJid || '';
+        if (!(rj.endsWith('@s.whatsapp.net') || rj.endsWith('@lid'))) continue;
+        const at = (_tsSec(m.messageTimestamp) * 1000) || Date.now();
+        if (Date.now() - at > HUMAN_PAUSE_MS) continue;   // historial viejo
+        let pn = null;
+        if (rj.endsWith('@lid')) { try { pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(rj); } catch (_) {} }
+        // Solo lo que llega en vivo ("notify") es seguro que lo escribió el dueño: en la cola de
+        // una reconexión ("append") también vienen mensajes que mandó FILO antes de reiniciarse.
+        if (type === 'notify') _noteHuman(shopId, rj, pn ? String(pn).split('@')[0].split(':')[0] : null, at);
+        const t = m.message ? extractTextFromMessage(m.message) : null;
+        if (t) _noteChat(shopId, rj, pn ? String(pn).split('@')[0].split(':')[0] : null, 'negocio', t, at);
+      } catch (_) {}
+    }
     if (type === 'append') {
       // Mensajes que WhatsApp tenía en cola mientras la conexión estaba caída (se corta cerca de
       // una vez por hora y tarda 1-2 min en volver): llegan como "append" y antes se ignoraban,
@@ -1243,7 +1300,7 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
           const sendJid = jid.endsWith('@lid') ? jid : (phoneJid || null);
           if (sendJid) {
             try {
-              _rememberSent(shopId, await sock.sendMessage(sendJid, { text: warning }));
+              _rememberSent(shopId, await _sendOwn(shopId, sock, sendJid, { text: warning }));
               console.log(`[WPP] CIPHERTEXT: aviso enviado a ${sendJid}`);
             } catch(e) {
               console.error('[WPP] CIPHERTEXT sock.sendMessage error:', e.message);
@@ -1288,7 +1345,7 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
           continue;
         }
 
-        console.log(`[WPP] Texto extraído de ${phone}: "${text}"`);
+        console.log(`[WPP] shop=${shopId}: texto de ${phone} (${text.length} caracteres)`);
 
         _markKnown(shopId, phone); // nos escribió: es un contacto con conversación
 
@@ -1300,11 +1357,20 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
           continue;
         }
 
+        const history = chatHistory(shopId, jid, phone);
+        _noteChat(shopId, jid, phone, 'cliente', text);
+
+        const handMs = humanHandledFor(shopId, jid, phone);
+        if (handMs) {
+          console.log(`[WPP] shop=${shopId}: chat atendido a mano por el negocio (último mensaje hace ${Math.round(handMs / 60000)} min) — el bot no responde`);
+          continue;
+        }
+
         const { getAIResponse } = require('./ai');
-        const reply = await getAIResponse(shopId, phone, text);
+        const reply = await getAIResponse(shopId, phone, text, { history });
 
         if (reply) {
-          console.log(`[WPP] Respondiendo a ${phone}: "${reply}"`);
+          console.log(`[WPP] shop=${shopId}: respondiendo a ${phone}`);
           // Normalizar senderPn: puede venir como "5491135899641:0@s.whatsapp.net"
           // (con device suffix) → quedarnos con "5491135899641@s.whatsapp.net"
           let sendJid = msg.key.remoteJid;
@@ -1320,7 +1386,7 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
             console.warn(`[WPP] respuesta del bot omitida (${e.code || 'error'}): ${e.message}`);
           }
         } else {
-          console.log(`[WPP] AI no respondió (ignorado por clasificador o sin contexto)`);
+          console.log(`[WPP] shop=${shopId}: el bot no respondió (no es consulta del negocio o sin contexto)`);
         }
       } catch (e) {
         console.error('[WPP] Error procesando mensaje entrante:', e.message);
@@ -1669,6 +1735,98 @@ async function _isKnownContact(shopId, phone) {
   return false;
 }
 
+// ─── Chats: quién está atendiendo y contexto ─────────────────────────────────
+// Mensajes que manda FILO (bot y avisos): se registran ANTES de enviarlos, con un id propio,
+// para distinguirlos de lo que el dueño escribe a mano desde el celular.
+const _ownIds = new Map();                 // `${shopId}:${msgId}` → ms
+function _markOwnId(shopId, id) {
+  _ownIds.set(`${shopId}:${id}`, Date.now());
+  if (_ownIds.size > 5000) for (const k of Array.from(_ownIds.keys()).slice(0, 2000)) _ownIds.delete(k);
+}
+const _isOwnId = (shopId, id) => _ownIds.has(`${shopId}:${id}`) || !!_getSent(shopId, id);
+
+// Si el dueño le escribió a mano a alguien (desde el celular), el bot no se mete en ese chat por
+// unas horas: lo está atendiendo una persona, o es un chat personal (pareja, familia, amigos).
+const HUMAN_PAUSE_MS = (parseInt(process.env.WPP_HUMAN_PAUSE_MIN) || 360) * 60 * 1000;
+const _humanAt = new Map();                // `${shopId}:${clave del chat}` → ms del último mensaje a mano
+const _chatKeys = (jid, phone) => {
+  const keys = new Set();
+  const user = String(jid || '').split('@')[0].split(':')[0];
+  if (user) keys.add(user);
+  const d = String(phone || '').replace(/\D/g, '');
+  if (d.length >= 8) keys.add(wppGuard.lastDigits(d));
+  return [...keys];
+};
+function _noteHuman(shopId, jid, phone, atMs) {
+  for (const k of _chatKeys(jid, phone)) {
+    const key = `${shopId}:${k}`;
+    if ((_humanAt.get(key) || 0) < atMs) _humanAt.set(key, atMs);
+  }
+  if (_humanAt.size > 20000) _humanAt.clear();
+}
+function humanHandledFor(shopId, jid, phone, now = Date.now()) {
+  let last = 0;
+  for (const k of _chatKeys(jid, phone)) last = Math.max(last, _humanAt.get(`${shopId}:${k}`) || 0);
+  return last && now - last < HUMAN_PAUSE_MS ? now - last : 0;   // ms desde el último mensaje a mano
+}
+
+// Últimos mensajes de cada chat (solo memoria), para que el filtro de la IA vea el contexto:
+// "Sí amor, cortás muy bien el pelo" en un chat de pareja no es una consulta del negocio.
+const _chatLog = new Map();                // `${shopId}:${clave}` → [{ who, text, at }]
+function _noteChat(shopId, jid, phone, who, text, at = Date.now()) {
+  if (!text) return;
+  const t = String(text).slice(0, 300);
+  for (const k of _chatKeys(jid, phone)) {
+    const key = `${shopId}:${k}`;
+    const list = (_chatLog.get(key) || []).filter(m => at - m.at < 24 * 3600 * 1000);
+    list.push({ who, text: t, at });
+    _chatLog.set(key, list.slice(-8));
+  }
+  if (_chatLog.size > 20000) _chatLog.clear();
+}
+function chatHistory(shopId, jid, phone) {
+  let best = [];
+  for (const k of _chatKeys(jid, phone)) { const l = _chatLog.get(`${shopId}:${k}`) || []; if (l.length > best.length) best = l; }
+  return best;
+}
+
+// Tráfico por número: si un número figura conectado pero no le llega NADA (ni de clientes ni lo
+// que el dueño manda desde el celular) durante mucho tiempo, WhatsApp dejó de pasarle los mensajes
+// a FILO (le cerraron el dispositivo vinculado). Se avisa al negocio y a FILO para que lo vuelvan
+// a vincular, en vez de que el bot quede mudo sin que nadie se entere.
+const DEAF_AFTER_MS = (parseInt(process.env.WPP_DEAF_HOURS) || 24) * 3600 * 1000;
+const _lastTraffic = Object.create(null);  // shopId → ms del último mensaje recibido (cualquiera)
+const _connectedAt = Object.create(null);  // shopId → ms desde que está conectado sin cortes largos
+const _deafAlertAt = Object.create(null);
+function deafFor(shopId, now = Date.now()) {
+  if (statuses[shopId] !== 'connected') return 0;
+  const since = Math.max(_lastTraffic[shopId] || 0, _connectedAt[shopId] || now);
+  return now - since >= DEAF_AFTER_MS ? now - since : 0;
+}
+async function _checkDeaf(shopId) {
+  const ms = deafFor(shopId);
+  if (!ms) return;
+  if (Date.now() - (_deafAlertAt[shopId] || 0) < 24 * 3600 * 1000) return;
+  _deafAlertAt[shopId] = Date.now();
+  const hours = Math.round(ms / 3600000);
+  console.warn(`[WPP] ⚠️ shop ${shopId}: conectado pero sin recibir ningún mensaje hace ${hours} h — WhatsApp probablemente le cerró el dispositivo vinculado. Hay que volver a vincularlo.`);
+  try {
+    await require('./notifications').create({
+      shopId, recipientShopId: shopId, type: 'wpp.deaf', icon: '⚠️',
+      title: 'WhatsApp no le está pasando los mensajes a FILO',
+      body: `Hace ${hours} h que no llega ningún mensaje, así que el bot no puede contestar. Entrá a Configuración → WhatsApp, desconectalo y volvé a escanear el QR con el celular del negocio.`,
+      link: '/app#configuracion',
+    });
+  } catch (_) {}
+  try {
+    const r = await pool.query('SELECT name FROM shops WHERE id=$1', [shopId]);
+    require('./push').sendToAdmins({
+      title: '⚠️ WhatsApp sin mensajes', body: `${r.rows[0]?.name || 'Shop ' + shopId}: conectado pero no recibe nada hace ${hours} h`,
+      icon: '/favicon.ico', data: { url: '/admin', type: 'wpp.deaf', shopId },
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 // Mensajes enviados recientes, para poder reenviarlos idénticos si el destinatario lo pide
 // (ver getMessage en makeWASocket). Solo memoria: 24 hs, hasta 3000 mensajes.
 const _sentMsgs = new Map();               // `${shopId}:${msgId}` → { message, at }
@@ -1724,6 +1882,16 @@ async function _marketingCooldownHit(shopId, phone) {
   } catch (_) { return false; }
 }
 
+// Manda un mensaje con un id generado acá y registrado antes de enviar (ver _ownIds)
+async function _sendOwn(shopId, sock, jid, content) {
+  let messageId;
+  try { const { generateMessageIDV2 } = await getBaileys(); messageId = generateMessageIDV2?.(sock.user?.id); } catch (_) {}
+  if (messageId) _markOwnId(shopId, messageId);
+  const result = await sock.sendMessage(jid, content, messageId ? { messageId } : undefined);
+  if (result?.key?.id) _markOwnId(shopId, result.key.id);
+  return result;
+}
+
 // Envío "humano": respeta límites, espacia los mensajes con jitter, marca como leído
 // (si es respuesta), simula escritura y recién ahí manda. TODO envío pasa por acá.
 async function _deliver(wppShopId, sock, jid, phone, text, kind, opts = {}) {
@@ -1737,7 +1905,7 @@ async function _deliver(wppShopId, sock, jid, phone, text, kind, opts = {}) {
   // Timeout corto: si el socket es zombie, no colgamos el request HTTP del CRM 30s.
   // Marcamos el socket como caído y disparamos reconexión en background.
   const result = await Promise.race([
-    sock.sendMessage(jid, { text }),
+    _sendOwn(wppShopId, sock, jid, { text }),
     new Promise((_, rej) => setTimeout(() => rej(new Error('sendText_timeout_8s')), 12000))
   ]).catch(err => {
     if (err.message === 'sendText_timeout_8s') {
@@ -1751,6 +1919,7 @@ async function _deliver(wppShopId, sock, jid, phone, text, kind, opts = {}) {
     throw err;
   });
   _rememberSent(wppShopId, result);
+  _noteChat(wppShopId, jid, phone, 'negocio', text);
   wppGuard.succeeded(wppShopId);
   wppGuard.record(wppShopId, phone, kind, { firstContact });
   return result;
@@ -1765,6 +1934,18 @@ async function _say(shopId, sock, jid, phone, text) {
   }
 }
 
+// Espera (hasta ms) a que el número quede conectado. No abre conexiones.
+async function _waitConnected(shopId, ms) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (sockets[shopId] && statuses[shopId] === 'connected') return true;
+    // nada en curso ni programado: no tiene sentido esperar
+    if (!sockets[shopId] && !reconnectTimers[shopId] && !_connectingNow[shopId]) return false;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
+
 // Enviar mensaje de texto.  opts.kind: 'notify' (default) | 'marketing' | 'cold'
 async function sendText(shopId, phone, message, opts = {}) {
   const kind = ['notify', 'marketing', 'cold', 'reply'].includes(opts.kind) ? opts.kind : 'notify';
@@ -1777,11 +1958,22 @@ async function sendText(shopId, phone, message, opts = {}) {
   const wppShopId = await resolveWppShopId(shopId);
   let sock = sockets[wppShopId];
 
+  // Conexión en curso (arranque o reconexión de pocos segundos): esperarla en vez de abrir otra.
+  // Antes se abría una segunda conexión del mismo número, que se pisaba con la primera.
+  if (_connectingNow[wppShopId] || (sock && statuses[wppShopId] === 'connecting')) {
+    await _waitConnected(wppShopId, 30000);
+    sock = sockets[wppShopId];
+  }
+  if ((!sock || statuses[wppShopId] !== 'connected') && reconnectTimers[wppShopId] && recentDrops(wppShopId) <= 1) {
+    // Corte normal: la reconexión sale en segundos, se espera
+    await _waitConnected(wppShopId, 30000);
+    sock = sockets[wppShopId];
+  }
   if (!sock || statuses[wppShopId] !== 'connected') {
     // Si la conexión se viene cortando seguido, no forzar otra reconexión por cada mensaje:
     // se espera la reconexión ya programada.
     if (reconnectTimers[wppShopId] && recentDrops(wppShopId) >= 3) {
-      const e = new Error('WhatsApp se cortó varias veces en la última hora y se está reconectando despacio. Probá de nuevo en unos minutos.');
+      const e = new Error('WhatsApp se cortó varias veces seguidas y se está reconectando despacio. Probá de nuevo en unos minutos.');
       e.code = 'WPP_RECONNECTING'; throw e;
     }
     cancelReconnect(wppShopId); // evita que después se abra una segunda conexión (440)
@@ -1886,7 +2078,7 @@ async function reconnectAllShops() {
         const shopId = queue.shift();
         // Si ya hay socket conectado para este shop (p.ej. restoreSessionFromDB
         // disparado por un sendText temprano), no abrimos otro para evitar 440.
-        if (sockets[shopId] && statuses[shopId] === 'connected') {
+        if (sockets[shopId] && (statuses[shopId] === 'connected' || statuses[shopId] === 'connecting')) {
           console.log(`Baileys: shop ${shopId} ya conectado, skip`);
           continue;
         }
@@ -1969,10 +2161,14 @@ if (!global.__wppSweeperStarted) {
 async function shutdownAll() {
   const ids = Object.keys(sockets);
   for (const id of ids) {
-    try { if (statuses[id] === 'connected') await saveSessionToDB(id); } catch (_) {}
-    try { sockets[id]?.end?.(undefined); } catch (_) {}
+    const wasConnected = statuses[id] === 'connected';
+    const sock = sockets[id];
     delete sockets[id];
     statuses[id] = 'disconnected';
+    stopHealthCheck(id);
+    // Primero se cierra (no entran más mensajes que cambien claves) y después se guarda
+    try { sock?.end?.(undefined); } catch (_) {}
+    try { if (wasConnected) { await new Promise(r => setTimeout(r, 300)); await saveSessionToDB(id); } } catch (_) {}
   }
   for (const k of Object.keys(reconnectTimers)) { try { clearTimeout(reconnectTimers[k]); } catch (_) {} }
   if (ids.length) console.log(`[WPP] cierre ordenado: ${ids.length} sesión(es) guardada(s) y cerrada(s)`);
@@ -1986,6 +2182,8 @@ function wppStats() {
     shopId: parseInt(id),
     status: statuses[id] || 'unknown',
     last_activity_min: _lastActivity[id] ? Math.round((now - _lastActivity[id]) / 60000) : null,
+    last_inbound_min: _lastTraffic[id] ? Math.round((now - _lastTraffic[id]) / 60000) : null,
+    no_inbound_hours: deafFor(id, now) ? Math.round(deafFor(id, now) / 3600000) : 0,
     sent_today: wppGuard.countToday(id)
   })).sort((a,b) => (a.last_activity_min||0) - (b.last_activity_min||0));
   return {
@@ -1994,8 +2192,9 @@ function wppStats() {
     idle_ttl_min: Math.round(WPP_IDLE_TTL_MS/60000),
     min_gap_ms: wppGuard.config().gaps.chat[0],
     daily_cap: wppGuard.config().dailyCap,
+    ai: (() => { try { return require('./ai').aiHealth(); } catch (_) { return null; } })(),
     sessions: active
   };
 }
 
-module.exports = { __test: { sockets, statuses, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };
+module.exports = { __test: { sockets, statuses, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, humanHandledFor, _noteHuman, _noteChat, chatHistory, deafFor, _lastTraffic, _connectedAt, _markOwnId, _isOwnId, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };

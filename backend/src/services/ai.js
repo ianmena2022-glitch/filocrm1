@@ -12,6 +12,17 @@ const GROQ_MODEL_CHAT   = process.env.GROQ_MODEL_CHAT   || GROQ_MODEL;
 // y oculto, y topes con margen.
 const REASONING = (model) => /gpt-oss/i.test(model) ? { reasoning_effort: 'low', include_reasoning: false } : {};
 
+// Salud de la IA: cada falla queda en el log con su motivo y se cuentan (ver aiHealth). Antes un
+// error de Groq hacía que el mensaje se descartara como "no es del negocio" sin ningún aviso.
+const _aiStats = { ok: 0, fail: 0, lastError: null, lastErrorAt: null, consecutiveFails: 0 };
+function _aiOk() { _aiStats.ok++; _aiStats.consecutiveFails = 0; }
+function _aiFail(where, detail) {
+  _aiStats.fail++; _aiStats.consecutiveFails++;
+  _aiStats.lastError = `${where}: ${String(detail).slice(0, 200)}`; _aiStats.lastErrorAt = new Date().toISOString();
+  console.error(`[AI] ❌ falla en ${where}: ${String(detail).slice(0, 200)}${_aiStats.consecutiveFails >= 3 ? ` (${_aiStats.consecutiveFails} seguidas: el bot no está pudiendo responder)` : ''}`);
+}
+function aiHealth() { return { ..._aiStats }; }
+
 // Historial de conversaciones en memoria
 const conversations  = {};
 const lastActivity   = {};
@@ -73,24 +84,61 @@ function hasActiveConversation(shopId, phone) {
 }
 
 // [D] fetch con timeout vía AbortController
-async function fetchWithTimeout(url, options, timeoutMs = 10000) {
+// Cupo de la IA: Groq corta con 429 cuando se pasa el límite por minuto (se reintenta una vez si
+// la espera es corta) o el límite del día (se deja de llamar hasta que se renueva, y el bot usa
+// la respuesta de respaldo en vez de quedarse mudo).
+let _aiBlockedUntil = 0;
+const _parseWait = (v) => {
+  if (!v) return 0;
+  const n = Number(v); if (Number.isFinite(n)) return n * 1000;
+  let ms = 0; const re = /(\d+(?:\.\d+)?)(ms|h|m|s)/g; let m;
+  while ((m = re.exec(String(v)))) ms += parseFloat(m[1]) * ({ ms: 1, s: 1000, m: 60000, h: 3600000 })[m[2]];
+  return ms;
+};
+async function fetchWithTimeout(url, options, timeoutMs = 10000, _retried = false) {
+  if (Date.now() < _aiBlockedUntil) {
+    throw new Error(`IA sin cupo hasta las ${new Date(_aiBlockedUntil).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit' })}`);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    return response;
+    response = await fetch(url, { ...options, signal: controller.signal });
   } catch (e) {
     if (e.name === 'AbortError') throw new Error(`Timeout Groq (>${timeoutMs / 1000}s)`);
     throw e;
   } finally {
     clearTimeout(timer);
   }
+  if (response.status === 429) {
+    const h = response.headers;
+    const wait = _parseWait(h?.get?.('retry-after')) || _parseWait(h?.get?.('x-ratelimit-reset-tokens')) || 10000;
+    const dayLeft = parseInt(h?.get?.('x-ratelimit-remaining-requests'));
+    if (!_retried && wait <= 8000 && dayLeft !== 0) {
+      await new Promise(r => setTimeout(r, wait + 250));
+      return fetchWithTimeout(url, options, timeoutMs, true);
+    }
+    const dayWait = dayLeft === 0 ? _parseWait(h?.get?.('x-ratelimit-reset-requests')) : 0;
+    _aiBlockedUntil = Date.now() + Math.max(wait, dayWait, 15000);
+    console.error(`[AI] ❌ sin cupo en Groq (${dayLeft === 0 ? 'límite del día' : 'límite por minuto'}) — se pausa la IA ${Math.round((_aiBlockedUntil - Date.now()) / 60000)} min`);
+  } else if (response.ok) {
+    const left = parseInt(response.headers?.get?.('x-ratelimit-remaining-requests'));
+    if (Number.isFinite(left) && left <= 20 && left % 5 === 0) console.warn(`[AI] ⚠️ quedan ${left} consultas de IA en el cupo del día de Groq`);
+  }
+  return response;
 }
 
 // Clasificación contextual con IA
 // strict=true: solo responder si intención clara (primer mensaje)
 // strict=false: también responder si hay contexto activo (follow-up dentro conversación)
-async function isBarberiaRelated(text, apiKey, strict = true) {
+// Mensaje a clasificar con los últimos mensajes del chat (más viejo primero)
+function _withHistory(text, history) {
+  const prev = (Array.isArray(history) ? history : []).slice(-6)
+    .map(m => `- ${m.who === 'negocio' ? 'Negocio' : 'Contacto'}: "${String(m.text).slice(0, 200)}"`).join('\n');
+  return prev ? `Mensajes anteriores del chat:\n${prev}\n\nMensaje nuevo a clasificar: "${text}"` : `Mensaje: "${text}"`;
+}
+
+async function isBarberiaRelated(text, apiKey, strict = true, history = []) {
   // Filtros rápidos sin LLM — casos obvios que nunca deben disparar el bot
   const t = text.trim();
   if (t.length <= 3) return false; // "ok", "👍", "si"
@@ -104,6 +152,8 @@ async function isBarberiaRelated(text, apiKey, strict = true) {
       ? `Sos un clasificador ESTRICTO para un negocio. Respondé "true" SOLO si el mensaje tiene una intención EXPLÍCITA Y CLARA de: pedir o consultar turno o si hay lugar/disponibilidad para atenderse, preguntar precios/servicios/horarios/ubicación, cancelar turno, consultar puntos/premios.
 
 SIEMPRE respondé "false" para: saludos solos ("hola", "buenas", "hey", "buen día"), "ok", "gracias", "jaja", conversación casual, mensajes cortos sin contexto, preguntas o temas que no son de negocio, mensajes ambiguos.
+
+Si por los mensajes anteriores del chat se ve que es una conversación personal (pareja, familia, amigos, trabajo, proveedores), respondé "false" aunque se mencione algo del negocio.
 
 Ante la duda: "false". Respondé ÚNICAMENTE "true" o "false".`
       : `Sos un clasificador para un negocio. Ya hay una conversación activa. Respondé "false" SOLO si el mensaje claramente NO tiene nada que ver con un negocio ni con una conversación sobre turnos/servicios (ej: chistes, noticias, temas políticos, insultos, mensajes a otra persona).
@@ -121,7 +171,7 @@ Respondé ÚNICAMENTE "true" o "false".`;
           model: GROQ_MODEL_CHAT,
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: `Mensaje: "${text}"` }
+            { role: 'user', content: _withHistory(text, history) }
           ],
           max_tokens: 200,
           temperature: 0,
@@ -130,15 +180,16 @@ Respondé ÚNICAMENTE "true" o "false".`;
       },
       8000
     );
-    if (!response.ok) return false;
+    if (!response.ok) { _aiFail('clasificador', `HTTP ${response.status} ${(await response.text().catch(() => '')).slice(0, 150)}`); return false; }
     const data = await response.json();
     const answer = data.choices?.[0]?.message?.content?.trim().toLowerCase();
+    if (answer === 'true' || answer === 'false') _aiOk();
     if (answer !== 'true' && answer !== 'false') {
-      console.warn(`[AI] clasificador devolvió algo inesperado (${JSON.stringify(answer)}, ${data.choices?.[0]?.finish_reason})`);
+      _aiFail('clasificador', `respuesta inesperada ${JSON.stringify(answer)} (${data.choices?.[0]?.finish_reason})`);
     }
     return answer === 'true';
   } catch (e) {
-    console.error('[AI] Error clasificando mensaje:', e.message);
+    _aiFail('clasificador', e.message);
     return false;
   }
 }
@@ -307,13 +358,14 @@ function looksLikeBarberia(text) {
   return _KW_RE.test(t);
 }
 
-async function getAIResponse(shopId, phone, userMessage) {
+async function getAIResponse(shopId, phone, userMessage, opts = {}) {
   // Serializar por conversación: si llega otro mensaje del mismo cliente mientras
   // procesamos éste, espera a que termine (sin corromper conversations[key]).
-  return withConvLock(`${shopId}:${phone}`, () => _getAIResponseImpl(shopId, phone, userMessage));
+  return withConvLock(`${shopId}:${phone}`, () => _getAIResponseImpl(shopId, phone, userMessage, opts));
 }
 
-async function _getAIResponseImpl(shopId, phone, userMessage) {
+async function _getAIResponseImpl(shopId, phone, userMessage, opts = {}) {
+  const history = opts.history || [];
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) { console.error('GROQ_API_KEY no configurada'); return null; }
 
@@ -355,9 +407,9 @@ async function _getAIResponseImpl(shopId, phone, userMessage) {
   // dejamos pasar (mejor responder algo que silenciar).
   if (!activeConv && !localHit) {
     try {
-      const related = await isBarberiaRelated(userMessage, apiKey, true);
+      const related = await isBarberiaRelated(userMessage, apiKey, true, history);
       if (!related) {
-        console.log(`[AI] Ignorado por clasificador: "${userMessage}"`);
+        console.log(`[AI] shop=${shopId}: ignorado por el filtro (no es una consulta del negocio)`);
         return null;
       }
     } catch (e) {
@@ -393,31 +445,63 @@ async function _getAIResponseImpl(shopId, phone, userMessage) {
       12000 // 12s timeout para respuesta principal
     );
 
-    if (!response.ok) { console.error('Groq error:', await response.text()); return null; }
+    if (!response.ok) {
+      _aiFail('respuesta', `HTTP ${response.status} ${(await response.text().catch(() => '')).slice(0, 150)}`);
+      return _fallbackReply(shopId, phone, shopCtx, key);
+    }
 
     const data  = await response.json();
     const reply = data.choices?.[0]?.message?.content?.trim();
     // El modelo indica que el mensaje no es para el negocio: no se responde nada
     if (reply && reply.includes(NO_REPLY)) {
+      _aiOk();
       conversations[key].pop();
       if (!conversations[key].length) { delete conversations[key]; delete lastActivity[key]; }
-      console.log(`[AI] Mensaje personal / no es del negocio, sin respuesta: "${userMessage}"`);
+      console.log(`[AI] shop=${shopId}: mensaje personal / no es del negocio, sin respuesta`);
       return null;
     }
-    if (reply) conversations[key].push({ role: 'assistant', content: reply });
-    console.log(`[AI] ${client ? client.name : phone} → "${reply}"`);
-    return reply || null;
+    if (!reply) {
+      _aiFail('respuesta', `vacía (${data.choices?.[0]?.finish_reason})`);
+      return _fallbackReply(shopId, phone, shopCtx, key);
+    }
+    _aiOk();
+    conversations[key].push({ role: 'assistant', content: reply });
+    console.log(`[AI] shop=${shopId}: respuesta generada (${reply.length} caracteres)`);
+    return reply;
   } catch (e) {
-    console.error('AI request error:', e.message);
-    return null;
+    _aiFail('respuesta', e.message);
+    return _fallbackReply(shopId, phone, shopCtx, key);
   }
+}
+
+// Si la IA falla con una consulta que SÍ es del negocio, el cliente no queda sin respuesta: se le
+// manda el link de reservas y que en un rato le responden (como mucho una vez por hora por chat).
+const _fallbackAt = new Map();
+function _fallbackReply(shopId, phone, shopCtx, key) {
+  if (conversations[key]?.length && conversations[key][conversations[key].length - 1]?.role === 'user') conversations[key].pop();
+  const k = `${shopId}:${phone}`;
+  if (Date.now() - (_fallbackAt.get(k) || 0) < 3600000) return null;
+  _fallbackAt.set(k, Date.now());
+  if (_fallbackAt.size > 5000) _fallbackAt.clear();
+  const name = shopCtx?.shopData?.name || 'el negocio';
+  const link = shopCtx?.reservasLink;
+  console.warn(`[AI] shop=${shopId}: la IA falló con una consulta del negocio — se manda la respuesta de respaldo`);
+  return `¡Hola! Gracias por escribir a ${name} 😊${link ? `\nPodés sacar turno acá: ${link}` : ''}\nEn un rato te respondemos por acá.`;
 }
 
 const TONE = `Escribí en español rioplatense profesional. Usá "vos", sé cálido pero directo. Nada de "che" ni lunfardo exagerado. Emojis con criterio. IMPORTANTE: este mensaje se envía DIRECTAMENTE al cliente por WhatsApp — escribilo en segunda persona, hablándole a él/ella. Solo el mensaje final, sin comillas ni aclaraciones.`;
 
+// Avisos de turnos, señas y membresías: salen con los textos fijos (con variantes) en vez de
+// pedírselos a la IA. Cada turno gastaba hasta 4 consultas (reserva, confirmación, recordatorio,
+// completado) del cupo diario de Groq (100 por día en el plan gratis) y el bot se quedaba sin
+// cupo para contestar a los clientes. Además un texto fijo nunca cambia un CBU, un monto o una hora.
+// La IA queda para las promociones (sillón libre, rescate). WPP_AI_TEXTS=1 vuelve a lo anterior.
+const AI_TEXT_TYPES = new Set(['sillon_libre', 'rescate', 'rescate_auto']);
+
 async function generateMessage(shopId, type, context) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
+  if (!AI_TEXT_TYPES.has(type) && process.env.WPP_AI_TEXTS !== '1') return null;   // el que llama usa el texto fijo
 
   const prompts = {
     sillon_libre: `${TONE}\n\nEscribile a ${context.clientName} avisándole que hay un sillón libre hoy a las ${context.slot} en ${context.shopName}.${context.incentivo ? ` Mencioná este incentivo: ${context.incentivo}.` : ''} Máximo 3 líneas.`,
@@ -618,5 +702,4 @@ module.exports = {
   verifyComprobante, verifyComprobanteFromText, getLastUserMessage,
   // Pure helpers expuestos para tests
   looksLikeBarberia, checkRateLimit,
-  _testPushUserMessage, _testReset
-};
+  _testPushUserMessage, _testReset, aiHealth, _withHistory };

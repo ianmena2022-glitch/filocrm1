@@ -82,25 +82,26 @@ test('startSession: no deja vincular durante la espera y explica hasta cuándo',
   });
 });
 
-test('reconexiones: cuantos más cortes en la hora, más espera', () => {
+test('reconexiones: el corte normal de cada hora se reconecta en segundos; los seguidos esperan más', () => {
   const mid = () => 0.5; // sin azar
-  assert.equal(reconnectDelayMs(1, 1, mid), 20000);
-  assert.equal(reconnectDelayMs(2, 1, mid), 2 * 60000);
-  assert.equal(reconnectDelayMs(3, 1, mid), 5 * 60000);
-  assert.equal(reconnectDelayMs(4, 1, mid), 15 * 60000);
+  assert.equal(reconnectDelayMs(1, 1, mid), 5000);
+  assert.equal(reconnectDelayMs(2, 1, mid), 30000);
+  assert.equal(reconnectDelayMs(3, 1, mid), 2 * 60000);
+  assert.equal(reconnectDelayMs(4, 1, mid), 10 * 60000);
   assert.equal(reconnectDelayMs(5, 1, mid), 30 * 60000);
   assert.equal(reconnectDelayMs(12, 1, mid), 30 * 60000);
 });
 
 test('reconexiones: los intentos fallidos seguidos también alargan la espera', () => {
   const mid = () => 0.5;
-  assert.equal(reconnectDelayMs(1, 3, mid), 80000);
+  assert.equal(reconnectDelayMs(1, 2, mid), 15000);
+  assert.equal(reconnectDelayMs(1, 3, mid), 45000);
   assert.equal(reconnectDelayMs(1, 20, mid), 30 * 60000);
 });
 
 test('reconexiones: el azar queda en ±20 %', () => {
-  assert.equal(reconnectDelayMs(1, 1, () => 0), 16000);
-  assert.equal(reconnectDelayMs(1, 1, () => 1), 24000);
+  assert.equal(reconnectDelayMs(1, 1, () => 0), 4000);
+  assert.equal(reconnectDelayMs(1, 1, () => 1), 6000);
 });
 
 // ─── Arranque gradual ─────────────────────────────────────────────────────
