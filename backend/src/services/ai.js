@@ -27,6 +27,8 @@ function aiHealth() { return { ..._aiStats, providers: aiProviders().map(p => p.
 const conversations  = {};
 const lastActivity   = {};
 const CONVERSATION_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutos
+// No sabemos el género de quien escribe: nada de "maestro", "amigo", "bienvenido"…
+const NEUTRAL = `No sabés el género de la persona: nunca uses palabras con género para dirigirte a ella (nada de maestro/a, amigo/a, crack, genio, capo, reina, rey, hermano/a, bro, querido/a, bienvenido/a, listo/a, tranquilo/a, seguro/a, invitado/a). Usá su nombre si lo sabés, o frases neutras ("¡Hola!", "¿Cómo va?", "¡Te esperamos!", "Gracias por escribir").`;
 const NO_REPLY = '__NO_RESPONDER__'; // respuesta del modelo cuando el mensaje no es para el negocio
 
 // Lock por conversación: si llegan dos mensajes del mismo cliente mientras procesamos
@@ -318,6 +320,7 @@ ${servicesList || '- Consultá con nosotros'}
 ${clientSection}
 
 Sos amigable, cercano y usás emojis con criterio. Respondé en español, máximo 3 líneas, sin formalismos.
+${NEUTRAL}
 Si quiere turno → mandá el link. Si pregunta puntos → informá saldo y mandá link tienda.
 Si no sabés algo del negocio → decí que consulte directo 📲. No inventes. Solo temas del negocio.
 Este número también recibe mensajes personales (amigos, familia, proveedores, trabajo). Si el mensaje NO es de un cliente consultando por el negocio (por ejemplo: encargos, temas personales, mensajes dirigidos a otra persona), respondé EXACTAMENTE: ${NO_REPLY}`.trim();
@@ -540,7 +543,7 @@ function _fallbackReply(shopId, phone, shopCtx, key) {
   return `¡Hola! Gracias por escribir a ${name} 😊${link ? `\nPodés sacar turno acá: ${link}` : ''}\nEn un rato te respondemos por acá.`;
 }
 
-const TONE = `Escribí en español rioplatense profesional. Usá "vos", sé cálido pero directo. Nada de "che" ni lunfardo exagerado. Emojis con criterio. IMPORTANTE: este mensaje se envía DIRECTAMENTE al cliente por WhatsApp — escribilo en segunda persona, hablándole a él/ella. Solo el mensaje final, sin comillas ni aclaraciones.`;
+const TONE = `Escribí en español rioplatense profesional. Usá "vos", sé cálido pero directo. Nada de "che" ni lunfardo exagerado. Emojis con criterio. IMPORTANTE: este mensaje se envía DIRECTAMENTE al cliente por WhatsApp — escribilo en segunda persona, hablándole a esa persona. ${NEUTRAL} Solo el mensaje final, sin comillas ni aclaraciones.`;
 
 // Avisos de turnos, señas y membresías: salen con los textos fijos (con variantes) en vez de
 // pedírselos a la IA. Cada turno gastaba hasta 4 consultas (reserva, confirmación, recordatorio,
@@ -555,14 +558,14 @@ async function generateMessage(shopId, type, context) {
 
   const prompts = {
     sillon_libre: `${TONE}\n\nEscribile a ${context.clientName} avisándole que hay un sillón libre hoy a las ${context.slot} en ${context.shopName}.${context.incentivo ? ` Mencioná este incentivo: ${context.incentivo}.` : ''} Máximo 3 líneas.`,
-    rescate: `${TONE}\n\nEscribile a ${context.clientName}, que no visita ${context.shopName} hace ${context.daysSince} días. Invitalo a que vuelva a reservar. Máximo 3 líneas.`,
-    rescate_auto: `${TONE}\n\nEscribile a ${context.clientName}, que hace ${context.daysSince} días que no viene a ${context.shopName}. Invitalo a reservar su próximo turno.${context.bookingLink ? ` Link: ${context.bookingLink}` : ''} Máximo 3 líneas.`,
+    rescate: `${TONE}\n\nEscribile a ${context.clientName}, que no visita ${context.shopName} hace ${context.daysSince} días. Invitá a la persona a volver a reservar. Máximo 3 líneas.`,
+    rescate_auto: `${TONE}\n\nEscribile a ${context.clientName}, que hace ${context.daysSince} días que no viene a ${context.shopName}. Invitá a la persona a reservar su próximo turno.${context.bookingLink ? ` Link: ${context.bookingLink}` : ''} Máximo 3 líneas.`,
     turno_completado: `${TONE}\n\nEscribile a ${context.clientName} avisándole que su servicio fue completado. Ganó ${context.pointsEarned} puntos (total: ${context.totalPoints}).${context.tiendaLink ? ` Link de premios: ${context.tiendaLink}` : ''} Máximo 3 líneas.`,
     turno_confirmado: `${TONE}\n\nEscribile a ${context.clientName} confirmándole su turno en ${context.shopName} para el ${context.fecha} a las ${context.hora}${context.serviceName ? ` (${context.serviceName})` : ''}. Máximo 2 líneas.`,
     reserva_recibida: `${TONE}\n\nEscribile a ${context.clientName} confirmándole que su turno en ${context.shopName} quedó agendado para el ${context.fecha} a las ${context.hora}${context.serviceName ? ` (${context.serviceName})` : ''}. Máximo 3 líneas.`,
     recordatorio: `${TONE}\n\nEscribile a ${context.clientName} recordándole su turno en ${context.shopName} el ${context.fecha} a las ${context.hora}${context.serviceName ? ` para ${context.serviceName}` : ''}. Máximo 2 líneas.`,
     sena_instrucciones: `${TONE}\n\nEscribile a ${context.clientName} indicándole que para confirmar su turno en ${context.shopName} debe abonar una seña de $${context.senaAmount} en los próximos ${context.minutesLimit} minutos.\n\nPaso a paso:\n1. Transferí $${context.senaAmount} al alias: *${context.alias}*\n2. Mandá el comprobante por este chat\n\nSi no recibimos el pago en ese tiempo, el turno queda libre. Máximo 6 líneas.`,
-    sena_vencida: `${TONE}\n\nEscribile a ${context.clientName} avisándole que la seña para su turno en ${context.shopName} venció sin recibir el pago y el turno fue liberado. Invitalo a reservar nuevamente cuando quiera. Máximo 3 líneas.`,
+    sena_vencida: `${TONE}\n\nEscribile a ${context.clientName} avisándole que la seña para su turno en ${context.shopName} venció sin recibir el pago y el turno fue liberado. Invitá a la persona a reservar de nuevo cuando quiera. Máximo 3 líneas.`,
     membresia_bienvenida: `${TONE}\n\nEscribile a ${context.clientName} dándole la bienvenida a la membresía de ${context.shopName} (${context.planName || 'plan mensual'}, ${context.credits} créditos).\n\nPaso a paso para activarla:\n1. Transferí $${context.price} al alias: *${context.alias}*\n2. Mandá el comprobante por este chat\n\nUna vez confirmado el pago, los créditos quedan activos. Máximo 6 líneas.`,
     membresia_recordatorio: `${TONE}\n\nEscribile a ${context.clientName} recordándole que su membresía en ${context.shopName} vence el ${context.fechaVencimiento}.\n\nPara renovarla:\n1. Transferí $${context.price} al alias: *${context.alias}*\n2. Mandá el comprobante por este chat\n\nMáximo 5 líneas.`,
     membresia_pago_confirmado: `${TONE}\n\nEscribile a ${context.clientName} confirmándole que el pago de su membresía en ${context.shopName} fue recibido. Ya tiene ${context.credits} créditos disponibles hasta el ${context.fechaVencimiento}. Máximo 2 líneas.`,
