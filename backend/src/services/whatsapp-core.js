@@ -1758,8 +1758,9 @@ function _markOwnId(shopId, id) {
 const _isOwnId = (shopId, id) => _ownIds.has(`${shopId}:${id}`) || !!_getSent(shopId, id);
 
 // Si el dueño le escribió a mano a alguien (desde el celular), el bot no se mete en ese chat por
-// unas horas: lo está atendiendo una persona, o es un chat personal (pareja, familia, amigos).
-const HUMAN_PAUSE_MS = (parseInt(process.env.WPP_HUMAN_PAUSE_MIN) || 360) * 60 * 1000;
+// una hora: lo está atendiendo una persona, o es un chat personal (pareja, familia, amigos).
+// Pasada la hora el bot vuelve a contestar; en los chats personales lo frena el filtro de la IA.
+const HUMAN_PAUSE_MS = (parseInt(process.env.WPP_HUMAN_PAUSE_MIN) || 60) * 60 * 1000;
 const _humanAt = new Map();                // `${shopId}:${clave del chat}` → ms del último mensaje a mano
 const _chatKeys = (jid, phone) => {
   const keys = new Set();

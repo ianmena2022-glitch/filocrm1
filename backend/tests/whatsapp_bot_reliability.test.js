@@ -11,14 +11,14 @@ const core = require('../src/services/whatsapp-core');
 const ai   = require('../src/services/ai');
 const T = core.__test;
 
-test('chat atendido a mano: el bot no responde por 6 h, aunque escriban por @lid o por número', () => {
+test('chat atendido a mano: el bot no responde por 1 h, aunque escriban por @lid o por número', () => {
   const now = Date.now();
   T._noteHuman(1, '123456789@lid', '5491155550000', now - 30 * 60000);
   assert.ok(T.humanHandledFor(1, '123456789@lid', null, now));
   assert.ok(T.humanHandledFor(1, '5491155550000@s.whatsapp.net', '5491155550000', now));
   assert.equal(T.humanHandledFor(1, '999@lid', '5491100000000', now), 0);       // otro chat
   assert.equal(T.humanHandledFor(2, '123456789@lid', null, now), 0);            // otro negocio
-  assert.equal(T.humanHandledFor(1, '123456789@lid', null, now + 7 * 3600000), 0); // pasaron 6 h
+  assert.equal(T.humanHandledFor(1, '123456789@lid', null, now + 61 * 60000), 0);   // pasó la hora
 });
 
 test('mensajes propios: lo que manda FILO no cuenta como escrito a mano', () => {
