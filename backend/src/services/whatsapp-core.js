@@ -200,8 +200,9 @@ const _cipherResetAt = new Map();  // `${shopId}:${jid}` → último reset de se
 // Backoff de QR — evita rate-limit de WhatsApp por demasiados intentos de vinculación
 const qrAttempts     = {}; // shopId -> cantidad de QRs generados en la sesión actual
 const qrCooldownUntil = {}; // shopId -> timestamp hasta el que no se puede generar QR
-const MAX_QR_ATTEMPTS  = 5;               // máx QRs sin que nadie escanee
-const QR_COOLDOWN_MS   = 30 * 60 * 1000; // 30 minutos de cooldown
+// Si nadie escanea, el QR se renueva solo unas veces (~3 min) y después se corta. No hay espera
+// para volver a intentar: antes se bloqueaba 30 min y el dueño quedaba sin poder vincular.
+const MAX_QR_ATTEMPTS  = 8;
 
 // Registrar una única vez el handler de unhandledRejection para errores de conexión no fatales
 if (!global.__filoWppUnhandledRejectionBound) {
@@ -1042,10 +1043,8 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
       console.log(`Baileys QR generado para shop ${shopId} (intento ${qrAttempts[shopId]}/${MAX_QR_ATTEMPTS})`);
 
       if (qrAttempts[shopId] > MAX_QR_ATTEMPTS) {
-        const cooldownMin = QR_COOLDOWN_MS / 60000;
-        console.warn(`[WPP] Shop ${shopId}: límite de QRs (${MAX_QR_ATTEMPTS}) alcanzado. Cooldown ${cooldownMin} min para evitar rate-limit de WA.`);
-        qrCooldownUntil[shopId] = Date.now() + QR_COOLDOWN_MS;
-        statuses[shopId] = 'qr_limit';
+        console.warn(`[WPP] Shop ${shopId}: venció el QR sin escanear (${MAX_QR_ATTEMPTS} renovaciones) — se puede volver a tocar Conectar`);
+        statuses[shopId] = 'qr_expired';
         qrCodes[shopId]  = null;
         try { sock.end(); } catch(e) {}
         delete sockets[shopId];

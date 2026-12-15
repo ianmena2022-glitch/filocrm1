@@ -11383,6 +11383,12 @@ async function connectWhatsapp(opts) {
         try {
           const status = await api('GET', '/settings/whatsapp/status');
           if (status.connected) { clearInterval(window._wppQrCheckInterval); window._wppQrCheckInterval = null; onWppConnected(); }
+          else if (status.status === 'qr_expired') {
+            clearInterval(window._wppQrCheckInterval); window._wppQrCheckInterval = null;
+            document.getElementById('wpp-status-text').textContent = '⌛ El QR venció — tocá Conectar para generar uno nuevo';
+            const qrBox = document.getElementById('wpp-qr-container'); if (qrBox) qrBox.style.display = 'none';
+            showToast('⌛', 'El QR venció', 'Tocá Conectar de nuevo y escaneá el QR nuevo con WhatsApp');
+          }
           else if (status.status === 'qr_limit') {
             clearInterval(window._wppQrCheckInterval); window._wppQrCheckInterval = null;
             const mins = status.cooldownMinutes || 30;
@@ -11487,6 +11493,12 @@ async function connectEntWpp(opts) {
         try {
           const status = await api('GET', '/settings/whatsapp/status');
           if (status.connected) { clearInterval(window._wppEntQrCheckInterval); window._wppEntQrCheckInterval = null; onEntWppConnected(); }
+          else if (status.status === 'qr_expired') {
+            clearInterval(window._wppEntQrCheckInterval); window._wppEntQrCheckInterval = null;
+            const txt = document.getElementById('ent-wpp-status-text');
+            if (txt) txt.textContent = '⌛ El QR venció — tocá Conectar para generar uno nuevo';
+            showToast('⌛', 'El QR venció', 'Tocá Conectar de nuevo y escaneá el QR nuevo con WhatsApp');
+          }
           else if (status.status === 'qr_limit') {
             clearInterval(window._wppEntQrCheckInterval); window._wppEntQrCheckInterval = null;
             const mins = status.cooldownMinutes || 30;
