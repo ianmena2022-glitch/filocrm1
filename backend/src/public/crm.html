@@ -10057,6 +10057,9 @@ function removeRange(btn, key) {
 }
 
 function getScheduleFromUI() {
+  // Si el editor de horarios todavía no se dibujó, no hay nada que leer: devolver null para no
+  // guardar "todos los días cerrados" (pasaba si se guardaba otra cosa antes de que cargara).
+  if (DAYS.some(({ key }) => !document.getElementById(`sch-active-${key}`))) return null;
   const schedule = {};
   DAYS.forEach(({ key }) => {
     const active = document.getElementById(`sch-active-${key}`)?.checked || false;
@@ -10613,6 +10616,9 @@ async function loadSettings() {
       } catch(e) { /* ignorar si falla */ }
     }
 
+    // Recién acá el formulario tiene los datos reales: desde ahora se puede guardar
+    window._cfgLoaded = true;
+
     // Si no hay slug, generarlo automáticamente
     if (!settings.booking_slug) {
       try {
@@ -10709,13 +10715,22 @@ function initCfgAutoSave() {
 }
 
 async function saveSettings(silent = false) {
+  // Antes de que la configuración termine de cargar, los campos están vacíos o con valores por
+  // defecto: guardarlos pisaría los datos reales (horarios, señas, mensajes…). Solo se guardan
+  // las preferencias de notificaciones, que no dependen del formulario.
+  if (!window._cfgLoaded) {
+    if (window._notifPrefs) { try { await api('PUT', '/settings', { notification_prefs: window._notifPrefs }); } catch (_) {} }
+    if (!silent) showToast('⏳', 'Cargando la configuración', 'Esperá un segundo y volvé a guardar');
+    return;
+  }
+  const sched = getScheduleFromUI();
   const body = {
     name: document.getElementById('cfg-name').value.trim(),
     city: document.getElementById('cfg-city').value.trim(),
     address: document.getElementById('cfg-address').value.trim(),
     churn_days: parseInt(document.getElementById('cfg-churn').value) || 20,
     timezone: document.getElementById('cfg-timezone').value.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone,
-    schedule: JSON.stringify(getScheduleFromUI()),
+    schedule: sched ? JSON.stringify(sched) : undefined,
     msg_templates: JSON.stringify({
       sillon:       document.getElementById('tpl-sillon').value.trim(),
       rescate:      document.getElementById('tpl-rescate').value.trim(),
