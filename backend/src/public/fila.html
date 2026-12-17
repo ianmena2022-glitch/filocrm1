@@ -375,6 +375,56 @@
       color: #ff8080;
       padding: 20px 0;
     }
+
+    /* ─── Modo tótem (tablet en el local): formulario + lista de espera ─── */
+    .totem-only { display: none; }
+    body.totem .totem-only { display: block; }
+    body.totem { flex-direction: row; align-items: stretch; gap: 22px; padding: 22px; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    body.totem .filo-bar, body.totem #pwa-install-banner, body.totem #pwa-install-modal, body.totem #pwa-install-anim { display: none !important; }
+    body.totem a { pointer-events: none; }
+    body.totem .card { max-width: none; flex: 1 1 52%; display: flex; flex-direction: column; justify-content: safe center; padding: 34px 40px; overflow-y: auto; min-height: 0; }
+    body.totem #state-join, body.totem #state-paused { max-width: 520px; width: 100%; margin: 0 auto; }
+    body.totem h2 { font-size: 36px; }
+    body.totem .subtitle { font-size: 16px; }
+    body.totem .shop-name { font-size: 16px; }
+    body.totem .field label { font-size: 13px; }
+    body.totem .field input, body.totem .field select { font-size: 19px !important; padding: 16px 16px; }
+    body.totem .phone-hint { display: none !important; }
+    body.totem .btn-primary { font-size: 20px; padding: 19px; }
+    .totem-inline-err { display: none; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: rgba(255,67,67,.1); border: 1px solid rgba(255,67,67,.3); color: #ff9a9a; font-size: 15px; text-align: center; }
+    .totem-panel { flex: 1 1 48%; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 26px 26px 18px; display: none; flex-direction: column; min-height: 0; overflow: hidden; }
+    body.totem .totem-panel { display: flex; }
+    .totem-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+    .totem-panel-title { font-family: 'Oswald', sans-serif; font-size: 30px; font-weight: 700; }
+    .totem-count { font-family: 'Oswald', sans-serif; font-size: 15px; font-weight: 600; color: var(--yellow); letter-spacing: .5px; white-space: nowrap; }
+    .totem-wait { font-size: 15px; color: var(--gray); margin-bottom: 16px; }
+    .totem-list { list-style: none; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; flex: 1; min-height: 0; padding-right: 2px; }
+    .totem-row { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 13px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); animation: totemIn .35s ease both; }
+    @keyframes totemIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .totem-num { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; color: var(--yellow); min-width: 38px; text-align: center; }
+    .totem-who { flex: 1; min-width: 0; }
+    .totem-name { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .totem-meta { font-size: 13px; color: var(--gray); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .totem-row.called { background: rgba(74,222,128,.09); border-color: rgba(74,222,128,.35); }
+    .totem-row.called .totem-num { color: #4ade80; }
+    .totem-row.mine { border-color: rgba(255,209,0,.6); box-shadow: 0 0 0 1px rgba(255,209,0,.35); }
+    .totem-badge { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #4ade80; white-space: nowrap; }
+    .totem-empty { text-align: center; color: var(--gray); font-size: 17px; padding: 50px 10px; line-height: 1.5; }
+    .totem-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 12px; color: rgba(255,255,255,.3); }
+    .totem-fs { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.55); border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .totem-ok { position: fixed; inset: 0; z-index: 9800; display: none; align-items: center; justify-content: center; background: rgba(5,13,24,.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 24px; }
+    .totem-ok.show { display: flex; animation: totemIn .3s ease both; }
+    .totem-ok-box { text-align: center; max-width: 560px; }
+    .totem-ok-icon { font-size: 70px; display: block; margin-bottom: 12px; }
+    .totem-ok-title { font-family: 'Oswald', sans-serif; font-size: 44px; font-weight: 700; line-height: 1.1; }
+    .totem-ok-pos { font-family: 'Oswald', sans-serif; font-size: 96px; font-weight: 700; color: var(--yellow); line-height: 1; margin: 18px 0 6px; }
+    .totem-ok-sub { font-size: 19px; color: var(--gray); line-height: 1.5; }
+    .totem-ok-btn { margin-top: 28px; background: var(--yellow); color: #050d18; border: none; border-radius: 12px; padding: 15px 34px; font-family: 'Oswald', sans-serif; font-size: 19px; font-weight: 700; cursor: pointer; }
+    @media (max-width: 860px) and (orientation: portrait) {
+      body.totem { flex-direction: column; overflow-y: auto; height: auto; min-height: 100dvh; }
+      body.totem .card, body.totem .totem-panel { flex: none; }
+      body.totem .totem-panel { flex: 1; min-height: 320px; }
+    }
   </style>
 <link rel="stylesheet" href="/ui-fx.css?v=6">
 </head>
@@ -443,6 +493,7 @@
         </select>
       </div>
       <button class="btn-primary" id="btn-join" onclick="joinQueue()">Anotarme en la fila ✂️</button>
+      <div class="totem-inline-err" id="totem-err"></div>
     </div>
 
     <!-- PAUSED -->
@@ -507,6 +558,31 @@
     </div>
   </div>
 
+  <!-- TÓTEM: lista de espera en orden de llegada -->
+  <aside class="totem-panel" id="totem-panel" aria-live="polite">
+    <div class="totem-panel-head">
+      <div class="totem-panel-title">En la fila</div>
+      <div class="totem-count" id="totem-count"></div>
+    </div>
+    <div class="totem-wait" id="totem-wait"></div>
+    <ol class="totem-list" id="totem-list"><li class="totem-empty">Cargando…</li></ol>
+    <div class="totem-foot">
+      <span><span class="poll-dot"></span>Se actualiza sola</span>
+      <button class="totem-fs" id="totem-fs" onclick="totemFullscreen()">⛶ Pantalla completa</button>
+    </div>
+  </aside>
+
+  <!-- TÓTEM: confirmación después de anotarse -->
+  <div class="totem-ok" id="totem-ok" onclick="totemCloseOk()">
+    <div class="totem-ok-box">
+      <span class="totem-ok-icon">✅</span>
+      <div class="totem-ok-title" id="totem-ok-title">¡Listo!</div>
+      <div class="totem-ok-pos" id="totem-ok-pos"></div>
+      <div class="totem-ok-sub" id="totem-ok-sub"></div>
+      <button class="totem-ok-btn" onclick="totemCloseOk()">Entendido</button>
+    </div>
+  </div>
+
   <script>
     // ─── Phone hint ──────────────────────────────────────────────────────────
     const PHONE_HINTS = {
@@ -538,6 +614,8 @@
     const pathParts = window.location.pathname.split('/');
     const slug      = pathParts[pathParts.length - 1];
     const LS_KEY    = 'filaEntry_' + slug;
+    // Modo tótem: /fila/<slug>?totem=<clave del local> (tablet en el negocio)
+    const TOTEM     = (new URLSearchParams(location.search).get('totem') || '').trim();
     let _filaServices = [];
 
     let pollInterval = null;
@@ -586,6 +664,7 @@
 
     // ─── Init ─────────────────────────────────────────────────────────────────
     async function init() {
+      if (TOTEM) { await totemInit(); return; }
       const stored = localStorage.getItem(LS_KEY);
       if (stored) {
         let parsed;
@@ -833,6 +912,7 @@
         const body = {
           name,
           phone: phone || undefined,
+          ...(TOTEM ? { totem: TOTEM } : {}),
           ...(service_name ? { service_name, price } : {}),
           ...(barber_id ? { barber_id } : {})
         };
@@ -852,10 +932,14 @@
           return;
         }
         if (!r.ok) {
+          if (TOTEM) { totemErr(data.error || 'No se pudo anotar. Probá de nuevo.'); return; }
           document.getElementById('error-msg').textContent = data.error || 'Error al anotarte. Intentá de nuevo.';
           setState('error');
           return;
         }
+
+        // En el tótem no se guarda nada en la tablet: se confirma y queda lista para la próxima persona
+        if (TOTEM) { totemShowOk(data, name, phone); return; }
 
         setShopName(data.shop_name);
         localStorage.setItem(LS_KEY, JSON.stringify({ entry_id: data.entry_id, token: data.token || '', client_name: data.client_name, shop_name: data.shop_name }));
@@ -876,6 +960,7 @@
           }, 15000);
         }
       } catch(e) {
+        if (TOTEM) { totemErr('Sin conexión. Probá de nuevo en unos segundos.'); return; }
         document.getElementById('error-msg').textContent = 'Error de conexión. Verificá tu internet.';
         setState('error');
       } finally {
@@ -901,6 +986,131 @@
     function resetToJoin() {
       localStorage.removeItem(LS_KEY);
       checkQueueStatus();
+    }
+
+    // ─── Tótem ────────────────────────────────────────────────────────────────
+    let _totemMine = null, _totemOkTimer = null, _totemLastInput = Date.now(), _wakeLock = null;
+    const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    async function totemInit() {
+      document.body.classList.add('totem');
+      document.title = 'Tótem — Fila Digital';
+      if (!(await totemRefresh())) return;
+      await checkQueueStatus();          // servicios, profesionales y si la fila está pausada
+      setInterval(totemRefresh, 8000);
+      // Si alguien deja el formulario a medias, se limpia solo
+      ['input', 'change', 'pointerdown'].forEach(ev => document.addEventListener(ev, () => { _totemLastInput = Date.now(); }, true));
+      setInterval(() => {
+        const busy = document.getElementById('input-name')?.value || document.getElementById('input-phone')?.value;
+        if (busy && Date.now() - _totemLastInput > 90000) totemResetForm();
+      }, 15000);
+      totemWakeLock();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') totemWakeLock(); });
+      document.addEventListener('fullscreenchange', () => {
+        const b = document.getElementById('totem-fs');
+        if (b) b.style.display = document.fullscreenElement ? 'none' : '';
+      });
+    }
+
+    async function totemWakeLock() {
+      try { if ('wakeLock' in navigator) _wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+    }
+    function totemFullscreen() {
+      const el = document.documentElement;
+      (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+      totemWakeLock();
+    }
+
+    async function totemRefresh() {
+      let r;
+      try { r = await fetch(`/api/queue/${slug}/totem?k=${encodeURIComponent(TOTEM)}`, { cache: 'no-store' }); }
+      catch (_) { return true; }            // sin conexión: queda la última lista y se reintenta
+      if (r.status === 403 || r.status === 404) {
+        document.body.classList.remove('totem');
+        document.getElementById('error-msg').textContent = 'Este link de tótem ya no es válido. Pedí uno nuevo en FILO → Fila → Tótem.';
+        setState('error');
+        return false;
+      }
+      if (!r.ok) return true;
+      const data = await r.json().catch(() => null);
+      if (!data) return true;
+      setShopName(data.shop_name);
+      totemRender(data);
+      // Pausa / reanudación sin tocar la pantalla
+      const joinVisible   = document.getElementById('state-join').style.display !== 'none';
+      const pausedVisible = document.getElementById('state-paused').style.display !== 'none';
+      if (data.queue_paused && joinVisible) setState('paused');
+      else if (!data.queue_paused && pausedVisible) { setState('join'); updatePhoneHint(); }
+      return true;
+    }
+
+    function totemRender(data) {
+      const list = document.getElementById('totem-list');
+      const entries = data.entries || [];
+      const waiting = entries.filter(e => e.status === 'waiting').length;
+      document.getElementById('totem-count').textContent = waiting === 1 ? '1 esperando' : `${waiting} esperando`;
+      const mins = parseInt(data.estimated_wait_min) || 0;
+      document.getElementById('totem-wait').textContent = data.queue_paused
+        ? 'La fila está pausada en este momento.'
+        : (mins > 0 ? `Si te anotás ahora: ~${mins} min de espera` : 'Si te anotás ahora, te atienden enseguida');
+      if (!entries.length) {
+        list.innerHTML = '<li class="totem-empty">No hay nadie esperando.<br>¡Anotate y sos la próxima persona!</li>';
+        return;
+      }
+      let n = 0;
+      list.innerHTML = entries.map(e => {
+        const called = e.status === 'called';
+        if (!called) n++;
+        const meta = [e.service_name, e.barber_name ? 'con ' + e.barber_name : ''].filter(Boolean).join(' · ');
+        return `<li class="totem-row${called ? ' called' : ''}${e.id === _totemMine ? ' mine' : ''}">
+          <div class="totem-num">${called ? '🔔' : n}</div>
+          <div class="totem-who"><div class="totem-name">${escHtml(e.name)}</div>${meta ? `<div class="totem-meta">${escHtml(meta)}</div>` : ''}</div>
+          ${called ? '<span class="totem-badge">Es su turno</span>' : ''}
+        </li>`;
+      }).join('');
+    }
+
+    function totemErr(msg) {
+      const el = document.getElementById('totem-err');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 6000);
+    }
+
+    function totemResetForm() {
+      ['input-name', 'input-phone'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      ['input-service', 'input-barber'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      const tag = document.getElementById('service-price-tag'); if (tag) tag.style.display = 'none';
+      const err = document.getElementById('totem-err'); if (err) err.style.display = 'none';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+
+    function totemShowOk(data, name, phone) {
+      const ahead = typeof data.position === 'number' ? data.position : 0;
+      const mins  = parseInt(data.estimated_wait_min) || 0;
+      const first = String(data.client_name || name || '').trim().split(/\s+/)[0] || '';
+      document.getElementById('totem-ok-title').textContent = first ? `¡Listo, ${first}!` : '¡Listo!';
+      document.getElementById('totem-ok-pos').textContent = (ahead + 1) + '°';
+      const parts = [
+        ahead === 0 ? 'Sos la próxima persona.' : (ahead === 1 ? 'Hay 1 persona antes.' : `Hay ${ahead} personas antes.`),
+        mins > 0 ? `Espera estimada: ~${mins} min.` : '',
+        phone ? 'Te avisamos por WhatsApp cuando sea tu turno.' : 'Tu nombre ya aparece en la lista de esta pantalla.',
+      ];
+      document.getElementById('totem-ok-sub').textContent = parts.filter(Boolean).join(' ');
+      document.getElementById('totem-ok').classList.add('show');
+      _totemMine = data.entry_id || null;
+      totemResetForm();
+      totemRefresh();
+      clearTimeout(_totemOkTimer);
+      _totemOkTimer = setTimeout(totemCloseOk, 9000);
+      setTimeout(() => { _totemMine = null; }, 30000);
+    }
+
+    function totemCloseOk() {
+      clearTimeout(_totemOkTimer);
+      document.getElementById('totem-ok').classList.remove('show');
     }
 
     // ─── Confetti ─────────────────────────────────────────────────────────────

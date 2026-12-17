@@ -3651,6 +3651,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
           <div class="fila-link-btns">
             <button onclick="copyFilaLink()" class="fila-action-btn">📋 Copiar</button>
             <button onclick="showFilaQR()"   class="fila-action-btn">📱 QR</button>
+            <button onclick="showFilaTotem()" class="fila-action-btn">🖥️ Tótem</button>
           </div>
         </div>
       </div>
@@ -7676,6 +7677,48 @@ function copyFilaLink() {
   if (!slug) return;
   const link = `${window.location.origin}/fila/${slug}`;
   navigator.clipboard.writeText(link).then(() => showToast('Link copiado ✓'));
+}
+
+// Modo tótem: link con clave del local para dejar una tablet en el negocio (formulario + lista de espera)
+async function showFilaTotem(rotate) {
+  let d;
+  try { d = await api(rotate ? 'POST' : 'GET', rotate ? '/queue/totem-key/rotate' : '/queue/totem-key'); }
+  catch (e) { showToast('⚠️ ' + (e.message || 'No se pudo abrir el tótem')); return; }
+  const slug = d.slug || _queueSlug;
+  if (!slug || !d.key) { showToast('⚠️ No se encontró el link de la fila. Recargá la página.'); return; }
+  const link = `${window.location.origin}/fila/${slug}?totem=${d.key}`;
+  let ov = document.getElementById('fila-totem-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'fila-totem-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(6px);padding:16px';
+    ov.innerHTML = `
+      <div style="background:#0a1828;border:1px solid rgba(255,209,0,.2);border-radius:20px;padding:26px 24px 20px;max-width:440px;width:100%">
+        <div style="font-family:'Oswald',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;color:rgba(255,209,0,.8);margin-bottom:6px;text-transform:uppercase">🖥️ Modo tótem</div>
+        <div style="font-size:13px;color:var(--gray);line-height:1.55;margin-bottom:14px">Abrí este link en una tablet del local. Muestra el formulario para anotarse y la lista de espera en orden de llegada (nombre e inicial del apellido). Tocá <b>Pantalla completa</b> en la tablet y dejala fija en la entrada.</div>
+        <div id="fila-totem-link" style="font-size:12px;color:var(--white);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;word-break:break-all;user-select:all"></div>
+        <div style="font-size:11px;color:var(--gray);margin-top:8px;line-height:1.5">Es un link privado del negocio: no lo publiques. Si se filtró, generá uno nuevo y el anterior deja de funcionar.</div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button id="fila-totem-copy" style="flex:1;min-width:110px;padding:10px;border-radius:9px;border:none;background:var(--yellow);color:#050d18;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar link</button>
+          <button id="fila-totem-open" style="flex:1;min-width:110px;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:var(--white);font-size:13px;font-weight:600;cursor:pointer">↗ Abrir</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="fila-totem-rotate" style="flex:1;padding:9px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:transparent;color:var(--gray);font-size:12px;font-weight:600;cursor:pointer">🔄 Generar link nuevo</button>
+          <button onclick="document.getElementById('fila-totem-overlay').style.display='none'" style="flex:1;padding:9px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:transparent;color:var(--white);font-size:12px;font-weight:600;cursor:pointer">Cerrar</button>
+        </div>
+      </div>`;
+    ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+    document.body.appendChild(ov);
+    document.getElementById('fila-totem-rotate').onclick = async () => {
+      if (!(await confirmModal('¿Generar un link nuevo? La tablet que use el link actual va a dejar de funcionar hasta que abras el nuevo.'))) return;
+      showFilaTotem(true);
+    };
+  }
+  document.getElementById('fila-totem-link').textContent = link;
+  document.getElementById('fila-totem-copy').onclick = () => navigator.clipboard.writeText(link).then(() => showToast('Link del tótem copiado ✓'));
+  document.getElementById('fila-totem-open').onclick = () => window.open(link, '_blank', 'noopener');
+  ov.style.display = 'flex';
+  if (rotate) showToast('Link nuevo generado ✓');
 }
 
 function showFilaQR() {

@@ -14,9 +14,59 @@ const joinLimiter = rateLimit({
   max: 6,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => !!req._totemOk,
   message: { error: 'Demasiados intentos de anotarse. Esperá unos minutos.' },
 });
 const MAX_WAITING_PER_SHOP = 80;
+
+// ─── Modo tótem: una tablet del local donde la gente se anota al entrar ─────────
+// El link del tótem lleva una clave propia del local (?totem=...). Con ella la tablet puede ver la
+// lista de espera (solo nombre + inicial del apellido) y anotar a muchas personas seguidas sin
+// chocar con el límite por conexión, que está pensado para celulares.
+let _totemCol = null;
+function ensureTotemColumn() {
+  if (!_totemCol) {
+    _totemCol = pool.query('ALTER TABLE shops ADD COLUMN IF NOT EXISTS queue_totem_key VARCHAR(40)')
+      .catch(e => { _totemCol = null; console.warn('[QUEUE] queue_totem_key:', e.message); });
+  }
+  return _totemCol;
+}
+const sameKey = (a, b) => {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+};
+// Devuelve el local si la clave del tótem es la suya; si no, null
+async function totemShop(slug, key) {
+  if (typeof key !== 'string' || key.length < 16 || key.length > 40) return null;
+  await ensureTotemColumn();
+  const r = await pool.query(
+    `SELECT id, name, queue_paused, queue_totem_key FROM shops WHERE booking_slug=$1
+       AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`, [slug]);
+  const shop = r.rows[0];
+  return shop && sameKey(shop.queue_totem_key, key) ? shop : null;
+}
+// "Lucas García" → "Lucas G." (la lista del tótem se ve en el local, no muestra apellidos completos)
+function shortName(full) {
+  const parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Cliente';
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
+}
+// Marca req._totemOk antes de los límites de /join
+async function checkTotem(req, res, next) {
+  try { req._totemOk = !!(req.body?.totem && await totemShop(req.params.slug, req.body.totem)); }
+  catch (_) { req._totemOk = false; }
+  next();
+}
+// El tótem tiene su propio límite, por local: alcanza para un local lleno y frena un abuso
+const totemJoinLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => !req._totemOk,
+  keyGenerator: (req) => 'totem:' + req.params.slug,
+  message: { error: 'Se anotaron demasiadas personas seguidas. Esperá unos minutos.' },
+});
 
 // Cada lugar en la fila tiene una clave privada que solo conoce el celular que se anotó:
 // sin ella no se puede ver el nombre ni sacar a nadie de la fila.
@@ -220,7 +270,7 @@ async function computeWaitInfo(shopId, entry) {
 }
 
 // ─── PUBLIC: join queue ──────────────────────────────────────────────────────
-router.post('/:slug/join', joinLimiter, async (req, res) => {
+router.post('/:slug/join', checkTotem, joinLimiter, totemJoinLimiter, async (req, res) => {
   try {
     const { slug } = req.params;
     const { service_name, barber_id } = req.body;
@@ -467,6 +517,40 @@ router.get('/:slug/services', async (req, res) => {
   } catch(e) { res.status(500).json([]); }
 });
 
+// ─── TÓTEM: lista de espera en orden de llegada (solo con la clave del tótem) ──
+router.get('/:slug/totem', async (req, res) => {
+  try {
+    const shop = await totemShop(req.params.slug, req.query.k);
+    if (!shop) return res.status(403).json({ error: 'Link de tótem inválido' });
+    const { shopHasAccess } = require('../services/shopAccess');
+    const [list, access] = await Promise.all([
+      pool.query(
+        `SELECT q.id, q.client_name, q.status, q.service_name, b.name AS barber_name
+           FROM queue_entries q LEFT JOIN shops b ON b.id = q.barber_id
+          WHERE q.shop_id=$1 AND q.status IN ('waiting','called')
+          ORDER BY q.created_at ASC, q.id ASC`, [shop.id]),
+      shopHasAccess(shop.id),
+    ]);
+    // Espera estimada para alguien que se anota ahora (sin profesional elegido)
+    const info = await computeWaitInfo(shop.id, { id: 2147483647, barber_id: null });
+    res.json({
+      shop_name: shop.name,
+      queue_paused: !!shop.queue_paused || !access,
+      entries: list.rows.map(e => ({
+        id: e.id,
+        name: shortName(e.client_name),
+        status: e.status,
+        service_name: e.service_name || null,
+        barber_name: e.barber_name || null,
+      })),
+      estimated_wait_min: info.estimated_wait_min || 0,
+    });
+  } catch (e) {
+    console.error('queue totem error', e);
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
 // ─── PUBLIC: leave queue ─────────────────────────────────────────────────────
 router.post('/:slug/leave', async (req, res) => {
   try {
@@ -499,6 +583,28 @@ async function resolveShopId(authShopId) {
   const r = await pool.query('SELECT parent_shop_id FROM shops WHERE id=$1', [authShopId]);
   return r.rows[0]?.parent_shop_id || authShopId;
 }
+
+// ─── PROTECTED: link del tótem (solo el dueño) ──────────────────────────────
+// GET devuelve la clave (la crea la primera vez); POST /rotate genera una nueva y el link viejo deja de andar
+async function totemKeyResponse(req, res, rotate) {
+  try {
+    if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede configurar el tótem' });
+    const shopId = await resolveShopId(req.shopId);
+    await ensureTotemColumn();
+    const cur = await pool.query('SELECT queue_totem_key, booking_slug FROM shops WHERE id=$1', [shopId]);
+    let key = cur.rows[0]?.queue_totem_key;
+    if (!key || rotate) {
+      key = crypto.randomBytes(16).toString('hex');
+      await pool.query('UPDATE shops SET queue_totem_key=$1 WHERE id=$2', [key, shopId]);
+    }
+    res.json({ key, slug: cur.rows[0]?.booking_slug || '' });
+  } catch (e) {
+    console.error('queue totem-key error', e);
+    res.status(500).json({ error: 'Error interno' });
+  }
+}
+router.get('/totem-key', auth, (req, res) => totemKeyResponse(req, res, false));
+router.post('/totem-key/rotate', auth, (req, res) => totemKeyResponse(req, res, true));
 
 // ─── PROTECTED: get queue ────────────────────────────────────────────────────
 // El dueño ve toda la fila. El profesional también ve toda la fila (con la marca de a quién espera
