@@ -376,6 +376,14 @@
       padding: 20px 0;
     }
 
+    /* Barra de desplazamiento de FILO (fina y oscura, como en el panel) */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.13); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+    ::-webkit-scrollbar-button { display: none; }
+    * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.13) transparent; }
+
     /* ─── Modo tótem (tablet en el local): formulario + lista de espera ─── */
     .totem-only { display: none; }
     body.totem .totem-only { display: block; }
