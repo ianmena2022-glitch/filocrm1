@@ -2,7 +2,14 @@
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8">
-<script>/* Demo pública: solo con ?demo= */if(/[?&]demo=/.test(location.search))document.write('<script src="/demo-mode.js?v=1"><\/script>');</script>
+<script>
+// Fila: ¿este anotado puede ir conmigo? (me eligió, me eligió entre varios, o eligió "cualquiera")
+function queueForMe(e, myId) {
+  if (e.barber_id) return e.barber_id === myId;
+  if (Array.isArray(e.barber_ids) && e.barber_ids.length) return e.barber_ids.includes(myId);
+  return true;
+}
+/* Demo pública: solo con ?demo= */if(/[?&]demo=/.test(location.search))document.write('<script src="/demo-mode.js?v=1"><\/script>');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="icon" type="image/png" href="/logo_f.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
@@ -883,7 +890,7 @@ function startPolling() {
       if (!filaActive) {
         try {
           const qd = await api('GET', '/queue');
-          const total = qd.entries.filter(e => (e.status === 'waiting' || e.status === 'called') && (!e.barber_id || e.barber_id === (me && me.id))).length;
+          const total = qd.entries.filter(e => (e.status === 'waiting' || e.status === 'called') && queueForMe(e, me && me.id)).length;
           updateFilaBadge(total);
         } catch(e) {}
       }
@@ -1317,7 +1324,7 @@ async function loadFila() {
 
     // La fila completa se muestra, pero solo puedo llamar a los míos y a los "cualquiera"
     const myId     = me && me.id;
-    const isMine   = (e) => !e.barber_id || e.barber_id === myId;
+    const isMine   = (e) => queueForMe(e, myId);
     const allWaiting = data.entries.filter(e => e.status === 'waiting');
     const callable   = allWaiting.filter(isMine).length;
     const called     = data.entries.filter(e => e.status === 'called' && isMine(e));
@@ -1378,10 +1385,11 @@ async function loadFila() {
       html += `<div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--gray);margin:2px 4px 6px">👥 Fila — orden de llegada</div>`;
       html += waitingEntries.map((e, i) => {
         const mins = Math.round(e.minutes_waiting || 0);
-        const mine = e.barber_id && e.barber_id === myId;
-        const other = e.barber_id && e.barber_id !== myId;
+        const multi = !e.barber_id && Array.isArray(e.barber_ids) && e.barber_ids.length > 0;
+        const mine = (e.barber_id && e.barber_id === myId) || (multi && e.barber_ids.includes(myId));
+        const other = (e.barber_id && e.barber_id !== myId) || (multi && !e.barber_ids.includes(myId));
         const barberTag = mine
-          ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,209,0,.12);color:var(--yellow);font-weight:700">PARA MÍ</span>`
+          ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,209,0,.12);color:var(--yellow);font-weight:700">${multi ? 'PARA ' + escHtml((e.barber_name || '').toUpperCase()) : 'PARA MÍ'}</span>`
           : other
             ? `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(122,184,255,.1);color:#7ab8ff;font-weight:700">PARA ${escHtml((e.barber_name || 'OTRO PROFESIONAL').toUpperCase())}</span>`
             : `<span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);font-weight:700">CUALQUIERA</span>`;

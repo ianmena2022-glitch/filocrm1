@@ -7373,8 +7373,11 @@ function walkInRowHtml(entry, isCalled, position) {
   const phoneHtml = entry.client_phone
     ? `<span style="font-size:11px;color:var(--gray)">${escHtml(entry.client_phone)}</span>`
     : '';
+  const multiPick = !entry.barber_id && Array.isArray(entry.barber_ids) && entry.barber_ids.length > 0;
   const barberBadge = entry.barber_id
     ? `<span style="font-size:10px;background:rgba(0,200,117,.08);color:#4ade80;border-radius:4px;padding:2px 6px" id="barber-badge-${entry.id}">${entry.barber_name ? escHtml(entry.barber_name) : 'Asignado'}</span>`
+    : multiPick
+    ? `<span style="font-size:10px;background:rgba(122,184,255,.1);color:#7ab8ff;border-radius:4px;padding:2px 6px" title="Lo atiende el primero que se libere">${escHtml(entry.barber_name || 'Varios')}</span>`
     : `<span style="font-size:10px;background:rgba(255,255,255,.05);color:rgba(255,255,255,.5);border-radius:4px;padding:2px 6px">Cualquiera</span>`;
   const posHtml = isCalled
     ? `<span style="font-family:'Oswald',sans-serif;font-size:18px;color:#4ade80;font-weight:700">✂</span>`
@@ -7698,6 +7701,15 @@ async function showFilaTotem(rotate) {
         <div style="font-size:13px;color:var(--gray);line-height:1.55;margin-bottom:14px">Abrí este link en una tablet del local. Muestra el formulario para anotarse y la lista de espera en orden de llegada (nombre e inicial del apellido). Tocá <b>Pantalla completa</b> en la tablet y dejala fija en la entrada.</div>
         <div id="fila-totem-link" style="font-size:12px;color:var(--white);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;word-break:break-all;user-select:all"></div>
         <div style="font-size:11px;color:var(--gray);margin-top:8px;line-height:1.5">Es un link privado del negocio: no lo publiques. Si se filtró, generá uno nuevo y el anterior deja de funcionar.</div>
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)">
+          <div style="font-size:12px;font-weight:700;color:var(--white);margin-bottom:4px">🔒 PIN del personal</div>
+          <div style="font-size:11px;color:var(--gray);line-height:1.5;margin-bottom:8px">Con este PIN, desde la tablet se puede editar a los anotados (nombre, servicio, profesionales) o sacarlos de la fila. <span id="fila-totem-pin-state"></span></div>
+          <div style="display:flex;gap:8px">
+            <input id="fila-totem-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4 a 8 números" oninput="this.value=this.value.replace(/\D/g,'')" style="flex:1;min-width:0;padding:9px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:var(--white);font-size:14px;outline:none">
+            <button id="fila-totem-pin-save" style="padding:9px 14px;border-radius:9px;border:1px solid rgba(255,209,0,.35);background:rgba(255,209,0,.1);color:var(--yellow);font-size:12px;font-weight:700;cursor:pointer">Guardar PIN</button>
+          </div>
+          <button id="fila-totem-pin-clear" style="display:none;margin-top:6px;background:none;border:none;color:var(--gray);font-size:11px;text-decoration:underline;cursor:pointer;padding:0">Quitar el PIN (desactiva la edición en la tablet)</button>
+        </div>
         <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
           <button id="fila-totem-copy" style="flex:1;min-width:110px;padding:10px;border-radius:9px;border:none;background:var(--yellow);color:#050d18;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar link</button>
           <button id="fila-totem-open" style="flex:1;min-width:110px;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:var(--white);font-size:13px;font-weight:600;cursor:pointer">↗ Abrir</button>
@@ -7709,16 +7721,41 @@ async function showFilaTotem(rotate) {
       </div>`;
     ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
     document.body.appendChild(ov);
+    const savePin = async (pin) => {
+      try {
+        const r = await api('PUT', '/queue/totem-pin', { pin });
+        document.getElementById('fila-totem-pin').value = '';
+        setTotemPinState(r.has_pin);
+        showToast(r.has_pin ? 'PIN guardado ✓' : 'PIN quitado');
+      } catch (e) { showToast('⚠️ ' + (e.message || 'No se pudo guardar el PIN')); }
+    };
+    document.getElementById('fila-totem-pin-save').onclick = () => {
+      const pin = document.getElementById('fila-totem-pin').value.trim();
+      if (!/^\d{4,8}$/.test(pin)) { showToast('⚠️ El PIN tiene que tener entre 4 y 8 números'); return; }
+      savePin(pin);
+    };
+    document.getElementById('fila-totem-pin-clear').onclick = async () => {
+      if (!(await confirmModal('¿Quitar el PIN? Desde la tablet ya no se va a poder editar a los anotados.'))) return;
+      savePin('');
+    };
     document.getElementById('fila-totem-rotate').onclick = async () => {
       if (!(await confirmModal('¿Generar un link nuevo? La tablet que use el link actual va a dejar de funcionar hasta que abras el nuevo.'))) return;
       showFilaTotem(true);
     };
   }
   document.getElementById('fila-totem-link').textContent = link;
+  setTotemPinState(!!d.has_pin);
   document.getElementById('fila-totem-copy').onclick = () => navigator.clipboard.writeText(link).then(() => showToast('Link del tótem copiado ✓'));
   document.getElementById('fila-totem-open').onclick = () => window.open(link, '_blank', 'noopener');
   ov.style.display = 'flex';
   if (rotate) showToast('Link nuevo generado ✓');
+}
+
+function setTotemPinState(has) {
+  const st = document.getElementById('fila-totem-pin-state');
+  if (st) st.innerHTML = has ? '<b style="color:#4ade80">PIN activo.</b> Escribí uno nuevo para cambiarlo.' : '<b style="color:var(--orange)">Todavía no hay PIN.</b>';
+  const clr = document.getElementById('fila-totem-pin-clear');
+  if (clr) clr.style.display = has ? '' : 'none';
 }
 
 function showFilaQR() {

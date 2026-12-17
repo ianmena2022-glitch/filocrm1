@@ -26,10 +26,52 @@ const MAX_WAITING_PER_SHOP = 80;
 let _totemCol = null;
 function ensureTotemColumn() {
   if (!_totemCol) {
-    _totemCol = pool.query('ALTER TABLE shops ADD COLUMN IF NOT EXISTS queue_totem_key VARCHAR(40)')
+    _totemCol = pool.query(`ALTER TABLE shops ADD COLUMN IF NOT EXISTS queue_totem_key VARCHAR(40);
+                            ALTER TABLE shops ADD COLUMN IF NOT EXISTS queue_totem_pin VARCHAR(100)`)
       .catch(e => { _totemCol = null; console.warn('[QUEUE] queue_totem_key:', e.message); });
   }
   return _totemCol;
+}
+// Varios profesionales elegidos: barber_ids (2 o más). Con uno solo se usa barber_id como siempre.
+let _multiCol = null;
+function ensureMultiBarberColumn() {
+  if (!_multiCol) {
+    _multiCol = pool.query('ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS barber_ids INT[]')
+      .catch(e => { _multiCol = null; console.warn('[QUEUE] barber_ids:', e.message); });
+  }
+  return _multiCol;
+}
+// Profesionales válidos del local a partir de lo que manda la página (barber_ids o barber_id)
+async function cleanBarberChoice(shopId, body) {
+  const raw = Array.isArray(body.barber_ids) ? body.barber_ids : (body.barber_id ? [body.barber_id] : []);
+  const want = [...new Set(raw.map(x => parseInt(x)).filter(x => x > 0))].slice(0, 20);
+  if (!want.length) return { barber_id: null, barber_ids: null };
+  const r = await pool.query('SELECT id FROM shops WHERE id = ANY($1) AND parent_shop_id=$2 AND is_barber=TRUE', [want, shopId]);
+  const ok = want.filter(id => r.rows.some(x => x.id === id));
+  if (ok.length === 1) return { barber_id: ok[0], barber_ids: null };
+  if (ok.length > 1)  return { barber_id: null, barber_ids: ok };
+  return { barber_id: null, barber_ids: null };
+}
+// PIN del personal para editar desde el tótem (se guarda con hash, nunca el número)
+const hashPin = (shopId, pin) => 'sha256:' + crypto.createHash('sha256').update(`filo-totem:${shopId}:${pin}`).digest('hex');
+const totemPinLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,           // solo cuentan los PIN incorrectos
+  keyGenerator: (req) => 'totempin:' + req.params.slug,
+  message: { error: 'Demasiados intentos con PIN incorrecto. Esperá 15 minutos.' },
+});
+async function totemStaff(req, res) {
+  const shop = await totemShop(req.params.slug, req.body?.k);
+  if (!shop) { res.status(403).json({ error: 'Link de tótem inválido' }); return null; }
+  const pin = String(req.body?.pin || '').trim();
+  if (!shop.queue_totem_pin) { res.status(409).json({ error: 'Falta configurar el PIN del personal en FILO → Fila → Tótem', code: 'NO_PIN' }); return null; }
+  if (!/^\d{4,8}$/.test(pin) || !sameKey(shop.queue_totem_pin, hashPin(shop.id, pin))) {
+    res.status(401).json({ error: 'PIN incorrecto', code: 'BAD_PIN' }); return null;
+  }
+  return shop;
 }
 const sameKey = (a, b) => {
   if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
@@ -40,7 +82,7 @@ async function totemShop(slug, key) {
   if (typeof key !== 'string' || key.length < 16 || key.length > 40) return null;
   await ensureTotemColumn();
   const r = await pool.query(
-    `SELECT id, name, queue_paused, queue_totem_key FROM shops WHERE booking_slug=$1
+    `SELECT id, name, queue_paused, queue_totem_key, queue_totem_pin FROM shops WHERE booking_slug=$1
        AND NOT (COALESCE(is_branch, FALSE) AND subscription_status = 'cancelled')`, [slug]);
   const shop = r.rows[0];
   return shop && sameKey(shop.queue_totem_key, key) ? shop : null;
@@ -154,9 +196,10 @@ async function computeWaitInfo(shopId, entry) {
   const today = shopDate(tz);
   const now = toMin(shopTime(tz));
 
+  await ensureMultiBarberColumn();
   const [barbersQ, aheadQ, calledQ, apptQ, avgQ] = await Promise.all([
     pool.query('SELECT id FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE', [shopId]),
-    pool.query(`SELECT id, barber_id FROM queue_entries WHERE shop_id=$1 AND status='waiting' AND id < $2 ORDER BY id`, [shopId, entry.id]),
+    pool.query(`SELECT id, barber_id, barber_ids FROM queue_entries WHERE shop_id=$1 AND status='waiting' AND id < $2 ORDER BY id`, [shopId, entry.id]),
     pool.query(`SELECT barber_id, called_at FROM queue_entries WHERE shop_id=$1 AND status='called'`, [shopId]),
     // Turnos agendados de hoy sin cobrar (los de la fila ya están contados como "llamados")
     pool.query(
@@ -231,10 +274,12 @@ async function computeWaitInfo(shopId, entry) {
     if (commit) { used.forEach(a => { a.used = true; }); lane.free = start + dur; }
     return { start, apptsBefore };
   };
-  const bestLane = (barberId) => {
+  // barberId: uno elegido · set: varios elegidos (el que se libere primero) · nada: cualquiera
+  const bestLane = (barberId, set) => {
     if (barberId && lanes[keyOf(barberId)]) return lanes[keyOf(barberId)];
+    const pool_ = (Array.isArray(set) && set.length ? set.map(id => lanes[keyOf(id)]).filter(Boolean) : []);
     let best = null, bestStart = Infinity;
-    for (const lane of Object.values(lanes)) {
+    for (const lane of (pool_.length ? pool_ : Object.values(lanes))) {
       const { start } = place(lane, false);
       if (start < bestStart) { bestStart = start; best = lane; }
     }
@@ -243,16 +288,21 @@ async function computeWaitInfo(shopId, entry) {
 
   // Los que están antes en la fila. Si elegí a un profesional, solo me demoran los suyos
   // (el profesional llama primero a los que lo eligieron a él).
+  // Con varios elegidos, me demoran los que eligieron a alguno de ellos (solo o entre varios).
   const mine = entry.barber_id && lanes[keyOf(entry.barber_id)];
-  const relevant = mine ? aheadQ.rows.filter(r => r.barber_id === entry.barber_id) : aheadQ.rows;
+  const mySet = !mine && Array.isArray(entry.barber_ids) && entry.barber_ids.length ? entry.barber_ids : null;
+  const picks = (r) => (r.barber_id ? [r.barber_id] : (Array.isArray(r.barber_ids) ? r.barber_ids : []));
+  const relevant = mine ? aheadQ.rows.filter(r => picks(r).includes(entry.barber_id))
+                 : mySet ? aheadQ.rows.filter(r => picks(r).some(id => mySet.includes(id)))
+                 : aheadQ.rows;
   const starts = [];
   for (const r of relevant) {
-    const lane = bestLane(r.barber_id);
+    const lane = bestLane(r.barber_id, r.barber_ids);
     const res = place(lane, true);
     lane.apptsServed = (lane.apptsServed || 0) + res.apptsBefore;
     starts.push(res.start);
   }
-  const finalLane = bestLane(mine ? entry.barber_id : null);
+  const finalLane = bestLane(mine ? entry.barber_id : null, mySet);
   const me = place(finalLane, false);
   // Turnos agendados que ese profesional atiende antes que yo
   const apptsAhead = (finalLane.apptsServed || 0) + me.apptsBefore;
@@ -273,7 +323,7 @@ async function computeWaitInfo(shopId, entry) {
 router.post('/:slug/join', checkTotem, joinLimiter, totemJoinLimiter, async (req, res) => {
   try {
     const { slug } = req.params;
-    const { service_name, barber_id } = req.body;
+    const { service_name } = req.body;
     // Datos públicos: sin < > y con largo acotado
     const cleanTxt = (v, n) => (v == null ? '' : String(v)).replace(/[<>]/g, '').trim().slice(0, n);
     const name  = cleanTxt(req.body.name, 100);
@@ -350,15 +400,10 @@ router.post('/:slug/join', checkTotem, joinLimiter, totemJoinLimiter, async (req
       }
     }
 
-    // Validar que el profesional elegido pertenezca a este shop (si vino uno)
-    let validBarberId = null;
-    if (barber_id) {
-      const bChk = await pool.query(
-        'SELECT id FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
-        [parseInt(barber_id), shop.id]
-      );
-      if (bChk.rows.length) validBarberId = bChk.rows[0].id;
-    }
+    // Profesionales elegidos (ninguno = cualquiera, uno, o varios: lo atiende el primero que se libere)
+    await ensureMultiBarberColumn();
+    const choice = await cleanBarberChoice(shop.id, req.body);
+    const validBarberId = choice.barber_id;
 
     // Insert entry (con servicio y profesional opcional). Precio no puede ser negativo.
     // El servicio y su precio salen de la lista del local (no del precio que manda la página pública).
@@ -375,13 +420,13 @@ router.post('/:slug/join', checkTotem, joinLimiter, totemJoinLimiter, async (req
     await ensureQueueTokenColumn();
     const publicToken = crypto.randomBytes(16).toString('hex');
     const insertRes = await pool.query(
-      `INSERT INTO queue_entries (shop_id, client_name, client_phone, client_id, status, service_name, price, barber_id, public_token)
-       VALUES ($1, $2, $3, $4, 'waiting', $5, $6, $7, $8) RETURNING id`,
-      [shop.id, resolvedName, phone || null, clientId, svcName, safePrice, validBarberId, publicToken]
+      `INSERT INTO queue_entries (shop_id, client_name, client_phone, client_id, status, service_name, price, barber_id, barber_ids, public_token)
+       VALUES ($1, $2, $3, $4, 'waiting', $5, $6, $7, $8, $9) RETURNING id`,
+      [shop.id, resolvedName, phone || null, clientId, svcName, safePrice, validBarberId, choice.barber_ids, publicToken]
     );
     const entry_id = insertRes.rows[0].id;
     // Eligió "cualquier profesional" pudiendo elegir (hay 2+ profesionales): puede sumar el bonus de puntos
-    if (!validBarberId) {
+    if (!validBarberId && !choice.barber_ids) {
       try {
         const nb = await pool.query('SELECT COUNT(*)::int AS n FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE', [shop.id]);
         if (nb.rows[0].n > 1) {
@@ -393,7 +438,7 @@ router.post('/:slug/join', checkTotem, joinLimiter, totemJoinLimiter, async (req
 
     // Posición y espera reales: tiene en cuenta el profesional elegido, a quién está atendiendo
     // y sus turnos agendados (antes contaba solo la gente anotada antes en todo el local)
-    const info = await computeWaitInfo(shop.id, { id: entry_id, barber_id: validBarberId });
+    const info = await computeWaitInfo(shop.id, { id: entry_id, barber_id: validBarberId, barber_ids: choice.barber_ids });
 
     return res.json({
       entry_id,
@@ -433,8 +478,9 @@ router.get('/:slug/status', async (req, res) => {
 
     // Get entry
     await ensureQueueTokenColumn();
+    await ensureMultiBarberColumn();
     const entryRes = await pool.query(
-      `SELECT id, client_name, status, created_at, called_at, public_token, barber_id
+      `SELECT id, client_name, status, created_at, called_at, public_token, barber_id, barber_ids
        FROM queue_entries WHERE id=$1 AND shop_id=$2`,
       [parseInt(entry_id) || 0, shop.id]
     );
@@ -522,10 +568,12 @@ router.get('/:slug/totem', async (req, res) => {
   try {
     const shop = await totemShop(req.params.slug, req.query.k);
     if (!shop) return res.status(403).json({ error: 'Link de tótem inválido' });
+    await ensureMultiBarberColumn();
     const { shopHasAccess } = require('../services/shopAccess');
     const [list, access] = await Promise.all([
       pool.query(
-        `SELECT q.id, q.client_name, q.status, q.service_name, b.name AS barber_name
+        `SELECT q.id, q.client_name, q.status, q.service_name, b.name AS barber_name,
+                (SELECT string_agg(x.name, ' o ' ORDER BY x.name) FROM shops x WHERE x.id = ANY(q.barber_ids)) AS barber_names
            FROM queue_entries q LEFT JOIN shops b ON b.id = q.barber_id
           WHERE q.shop_id=$1 AND q.status IN ('waiting','called')
           ORDER BY q.created_at ASC, q.id ASC`, [shop.id]),
@@ -541,12 +589,78 @@ router.get('/:slug/totem', async (req, res) => {
         name: shortName(e.client_name),
         status: e.status,
         service_name: e.service_name || null,
-        barber_name: e.barber_name || null,
+        barber_name: e.barber_name || e.barber_names || null,
       })),
       estimated_wait_min: info.estimated_wait_min || 0,
+      can_edit: !!shop.queue_totem_pin,
     });
   } catch (e) {
     console.error('queue totem error', e);
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
+// ─── TÓTEM + PIN del personal: ver y editar a los anotados ───────────────────
+// Datos completos de los que esperan (nombre entero, servicio y profesionales) para editarlos
+router.post('/:slug/totem/entries', totemPinLimiter, async (req, res) => {
+  try {
+    const shop = await totemStaff(req, res);
+    if (!shop) return;
+    await ensureMultiBarberColumn();
+    const r = await pool.query(
+      `SELECT id, client_name, service_name, barber_id, barber_ids FROM queue_entries
+        WHERE shop_id=$1 AND status='waiting' ORDER BY created_at ASC, id ASC`, [shop.id]);
+    res.json({ entries: r.rows.map(e => ({
+      id: e.id, name: e.client_name, service_name: e.service_name || '',
+      barber_ids: e.barber_id ? [e.barber_id] : (e.barber_ids || []),
+    })) });
+  } catch (e) {
+    console.error('queue totem entries error', e);
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
+// Cambiar nombre, servicio o profesionales de un anotado, o sacarlo de la fila
+router.post('/:slug/totem/edit', totemPinLimiter, async (req, res) => {
+  try {
+    const shop = await totemStaff(req, res);
+    if (!shop) return;
+    await ensureMultiBarberColumn();
+    const id = parseInt(req.body.entry_id);
+    const cur = await pool.query(`SELECT id, status FROM queue_entries WHERE id=$1 AND shop_id=$2`, [id || 0, shop.id]);
+    if (!cur.rows.length) return res.status(404).json({ error: 'No se encontró a esa persona en la fila' });
+    if (cur.rows[0].status !== 'waiting') return res.status(409).json({ error: 'Esa persona ya fue llamada: editala desde FILO' });
+
+    if (req.body.remove) {
+      await pool.query(`UPDATE queue_entries SET status='left' WHERE id=$1 AND status='waiting'`, [id]);
+      return res.json({ ok: true, removed: true });
+    }
+    const cleanTxt = (v, n) => (v == null ? '' : String(v)).replace(/[<>]/g, '').trim().slice(0, n);
+    const name = cleanTxt(req.body.name, 100);
+    if (!name) return res.status(400).json({ error: 'El nombre es obligatorio' });
+    // Servicio y precio salen de la lista del local
+    let svcName = cleanTxt(req.body.service_name, 120) || null, price = 0;
+    if (svcName) {
+      const svc = await pool.query('SELECT name, price FROM services WHERE shop_id=$1 AND active=TRUE AND lower(name)=lower($2) LIMIT 1', [shop.id, svcName]);
+      if (svc.rows.length) { svcName = svc.rows[0].name; price = Math.max(0, parseFloat(svc.rows[0].price) || 0); }
+      else svcName = null;
+    }
+    const choice = await cleanBarberChoice(shop.id, { barber_ids: Array.isArray(req.body.barber_ids) ? req.body.barber_ids : [] });
+    const upd = await pool.query(
+      `UPDATE queue_entries SET client_name=$1, service_name=$2, price=$3, barber_id=$4, barber_ids=$5
+        WHERE id=$6 AND status='waiting' RETURNING id`,
+      [name, svcName, price, choice.barber_id, choice.barber_ids, id]);
+    if (!upd.rows.length) return res.status(409).json({ error: 'Esa persona ya fue llamada: editala desde FILO' });
+    // El bonus de puntos es solo para quien deja "cualquier profesional"
+    try {
+      const nb = await pool.query('SELECT COUNT(*)::int AS n FROM shops WHERE parent_shop_id=$1 AND is_barber=TRUE', [shop.id]);
+      await require('../services/anyBarberBonus').ensureBonusSchema();
+      await pool.query('UPDATE queue_entries SET any_barber=$1 WHERE id=$2',
+        [!choice.barber_id && !choice.barber_ids && nb.rows[0].n > 1, id]);
+    } catch (e) { console.warn('[QUEUE] any_barber (tótem):', e.message); }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('queue totem edit error', e);
     res.status(500).json({ error: 'Error interno' });
   }
 });
@@ -591,13 +705,13 @@ async function totemKeyResponse(req, res, rotate) {
     if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede configurar el tótem' });
     const shopId = await resolveShopId(req.shopId);
     await ensureTotemColumn();
-    const cur = await pool.query('SELECT queue_totem_key, booking_slug FROM shops WHERE id=$1', [shopId]);
+    const cur = await pool.query('SELECT queue_totem_key, queue_totem_pin, booking_slug FROM shops WHERE id=$1', [shopId]);
     let key = cur.rows[0]?.queue_totem_key;
     if (!key || rotate) {
       key = crypto.randomBytes(16).toString('hex');
       await pool.query('UPDATE shops SET queue_totem_key=$1 WHERE id=$2', [key, shopId]);
     }
-    res.json({ key, slug: cur.rows[0]?.booking_slug || '' });
+    res.json({ key, slug: cur.rows[0]?.booking_slug || '', has_pin: !!cur.rows[0]?.queue_totem_pin });
   } catch (e) {
     console.error('queue totem-key error', e);
     res.status(500).json({ error: 'Error interno' });
@@ -605,6 +719,21 @@ async function totemKeyResponse(req, res, rotate) {
 }
 router.get('/totem-key', auth, (req, res) => totemKeyResponse(req, res, false));
 router.post('/totem-key/rotate', auth, (req, res) => totemKeyResponse(req, res, true));
+// PIN del personal para editar a los anotados desde el tótem (4 a 8 números; vacío = sin edición)
+router.put('/totem-pin', auth, async (req, res) => {
+  try {
+    if (req.isBarber) return res.status(403).json({ error: 'Solo el dueño puede configurar el tótem' });
+    const shopId = await resolveShopId(req.shopId);
+    const pin = String(req.body?.pin ?? '').trim();
+    if (pin && !/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: 'El PIN tiene que tener entre 4 y 8 números' });
+    await ensureTotemColumn();
+    await pool.query('UPDATE shops SET queue_totem_pin=$1 WHERE id=$2', [pin ? hashPin(shopId, pin) : null, shopId]);
+    res.json({ ok: true, has_pin: !!pin });
+  } catch (e) {
+    console.error('queue totem-pin error', e);
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
 
 // ─── PROTECTED: get queue ────────────────────────────────────────────────────
 // El dueño ve toda la fila. El profesional también ve toda la fila (con la marca de a quién espera
@@ -613,6 +742,7 @@ router.post('/totem-key/rotate', auth, (req, res) => totemKeyResponse(req, res, 
 router.get('/', auth, async (req, res) => {
   try {
     const shopId = await resolveShopId(req.shopId);
+    await ensureMultiBarberColumn();
 
     // Consultas independientes en paralelo (antes eran 8 viajes a la base uno tras otro)
     const [shopRes, callerRes, shopTz] = await Promise.all([
@@ -645,8 +775,8 @@ router.get('/', auth, async (req, res) => {
       // entries (waiting + called)
       pool.query(
         `SELECT q.id, q.client_name, q.client_phone, q.status, q.created_at, q.called_at,
-                q.service_name, q.price, q.barber_id,
-                b.name AS barber_name,
+                q.service_name, q.price, q.barber_id, q.barber_ids,
+                COALESCE(b.name, (SELECT string_agg(x.name, ' o ' ORDER BY x.name) FROM shops x WHERE x.id = ANY(q.barber_ids))) AS barber_name,
                 EXTRACT(EPOCH FROM (NOW() - q.created_at))/60 AS minutes_waiting
          FROM queue_entries q
          LEFT JOIN shops b ON b.id = q.barber_id
@@ -686,7 +816,11 @@ router.get('/', auth, async (req, res) => {
 
     // Un profesional no ve el teléfono de los clientes que eligieron a otro profesional
     const entries = callerIsBarber
-      ? entriesRes.rows.map(e => (e.barber_id && e.barber_id !== req.shopId) ? { ...e, client_phone: null } : e)
+      ? entriesRes.rows.map(e => {
+          const others = e.barber_id ? e.barber_id !== req.shopId
+                       : (Array.isArray(e.barber_ids) && e.barber_ids.length ? !e.barber_ids.includes(req.shopId) : false);
+          return others ? { ...e, client_phone: null } : e;
+        })
       : entriesRes.rows;
 
     return res.json({
@@ -729,10 +863,13 @@ router.post('/next', auth, async (req, res) => {
 
     // Para un profesional: primero los que lo eligieron a él, después los "cualquiera".
     // Sin profesional: el primero que llegó.
+    // Los que lo eligieron entre varios cuentan como suyos; "cualquiera" = sin ninguno elegido.
+    await ensureMultiBarberColumn();
     const entryQuery = forBarberId
       ? `SELECT * FROM queue_entries
-         WHERE shop_id=$1 AND status='waiting' AND (barber_id = $2 OR barber_id IS NULL)
-         ORDER BY (barber_id IS NULL) ASC, created_at ASC LIMIT 1`
+         WHERE shop_id=$1 AND status='waiting'
+           AND (barber_id = $2 OR (barber_id IS NULL AND (barber_ids IS NULL OR cardinality(barber_ids) = 0 OR $2 = ANY(barber_ids))))
+         ORDER BY (barber_id IS NULL AND (barber_ids IS NULL OR cardinality(barber_ids) = 0)) ASC, created_at ASC LIMIT 1`
       : `SELECT * FROM queue_entries
          WHERE shop_id=$1 AND status='waiting'
          ORDER BY created_at ASC LIMIT 1`;
