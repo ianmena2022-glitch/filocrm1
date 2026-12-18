@@ -30,6 +30,91 @@ async function enterpriseOnly(req, res, next) {
   } catch(e) { res.status(500).json({ error: e.message }); }
 }
 
+// ── PIN de facturaciones mensuales para todas las sucursales ──────────────────
+// El dueño enterprise pone un PIN y queda aplicado en todas sus sucursales (también
+// en las que cree después). La sucursal no puede quitarlo ni cambiarlo: lo usa para
+// destapar los montos mensuales, igual que el PIN propio de cualquier negocio.
+let _branchPinCols = null;
+function ensureBranchPinColumns() {
+  if (!_branchPinCols) {
+    _branchPinCols = pool.query(`ALTER TABLE shops ADD COLUMN IF NOT EXISTS branch_revenue_pin_hash TEXT;
+      ALTER TABLE shops ADD COLUMN IF NOT EXISTS revenue_pin_locked BOOLEAN DEFAULT FALSE`)
+      .catch(e => { _branchPinCols = null; throw e; });
+  }
+  return _branchPinCols;
+}
+
+// Copia el PIN del dueño a todas sus sucursales (o lo saca si el dueño lo quitó)
+async function syncBranchPin(ownerId) {
+  await ensureBranchPinColumns();
+  const o = (await pool.query('SELECT branch_revenue_pin_hash AS h FROM shops WHERE id=$1', [ownerId])).rows[0];
+  if (o && o.h) {
+    await pool.query(
+      `UPDATE shops SET revenue_pin_hash=$1, revenue_pin_enabled=TRUE, revenue_pin_locked=TRUE
+        WHERE parent_enterprise_id=$2 AND is_branch=TRUE`, [o.h, ownerId]);
+  } else {
+    await pool.query(
+      `UPDATE shops SET revenue_pin_hash=NULL, revenue_pin_enabled=FALSE, revenue_pin_locked=FALSE
+        WHERE parent_enterprise_id=$1 AND is_branch=TRUE AND revenue_pin_locked=TRUE`, [ownerId]);
+  }
+}
+
+// Intentos de contraseña al poner/quitar el PIN: máx 10 cada 15 min por dueño
+const _branchPinTries = new Map();
+function branchPinTooMany(ownerId) {
+  const now = Date.now();
+  let e = _branchPinTries.get(ownerId);
+  if (!e || now > e.resetAt) { e = { count: 0, resetAt: now + 15 * 60 * 1000 }; _branchPinTries.set(ownerId, e); }
+  return ++e.count > 10;
+}
+async function ownerPasswordOk(ownerId, password) {
+  if (!password) return false;
+  const r = await pool.query('SELECT password FROM shops WHERE id=$1', [ownerId]);
+  return !!(r.rows[0] && r.rows[0].password && await bcrypt.compare(String(password), r.rows[0].password));
+}
+
+// GET /api/enterprise/branch-pin — ¿hay PIN puesto? y a cuántas sucursales aplica
+router.get('/branch-pin', auth, enterpriseOnly, async (req, res) => {
+  try {
+    await ensureBranchPinColumns();
+    const [o, b] = await Promise.all([
+      pool.query('SELECT branch_revenue_pin_hash IS NOT NULL AS on FROM shops WHERE id=$1', [req.shopId]),
+      pool.query('SELECT COUNT(*)::int AS n FROM shops WHERE parent_enterprise_id=$1 AND is_branch=TRUE', [req.shopId]),
+    ]);
+    res.json({ enabled: !!(o.rows[0] && o.rows[0].on), branches: b.rows[0].n });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// PUT /api/enterprise/branch-pin { password, pin } — poner o cambiar el PIN
+router.put('/branch-pin', auth, enterpriseOnly, async (req, res) => {
+  const { password, pin } = req.body || {};
+  if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) return res.status(400).json({ error: 'El PIN debe ser de 4 dígitos' });
+  if (branchPinTooMany(req.shopId)) return res.status(429).json({ error: 'Demasiados intentos. Probá de nuevo en 15 min.' });
+  try {
+    if (!(await ownerPasswordOk(req.shopId, password))) return res.status(401).json({ error: 'Contraseña de la cuenta incorrecta' });
+    _branchPinTries.delete(req.shopId);
+    await ensureBranchPinColumns();
+    const hash = await bcrypt.hash(pin, 10);
+    await pool.query('UPDATE shops SET branch_revenue_pin_hash=$1 WHERE id=$2', [hash, req.shopId]);
+    await syncBranchPin(req.shopId);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/enterprise/branch-pin/disable { password } — quitar el PIN de todas las sucursales
+router.post('/branch-pin/disable', auth, enterpriseOnly, async (req, res) => {
+  const { password } = req.body || {};
+  if (branchPinTooMany(req.shopId)) return res.status(429).json({ error: 'Demasiados intentos. Probá de nuevo en 15 min.' });
+  try {
+    if (!(await ownerPasswordOk(req.shopId, password))) return res.status(401).json({ error: 'Contraseña de la cuenta incorrecta' });
+    _branchPinTries.delete(req.shopId);
+    await ensureBranchPinColumns();
+    await pool.query('UPDATE shops SET branch_revenue_pin_hash=NULL WHERE id=$1', [req.shopId]);
+    await syncBranchPin(req.shopId);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── GET /api/enterprise/branches — listar sucursales (incluye sede principal) ─
 router.get('/branches', auth, enterpriseOnly, async (req, res) => {
   try {
@@ -79,6 +164,9 @@ router.post('/branches', auth, enterpriseOnly, async (req, res) => {
 
     const branch = result.rows[0];
 
+    // Si el dueño tiene PIN de facturación para sus sucursales, la nueva también lo lleva
+    try { await syncBranchPin(req.shopId); } catch (e) { console.warn('[enterprise] PIN sucursal nueva:', e.message); }
+
     // Servicios por defecto para la sucursal
     await pool.query(
       `INSERT INTO services (shop_id, name, price, duration_minutes) VALUES
@@ -88,7 +176,9 @@ router.post('/branches', auth, enterpriseOnly, async (req, res) => {
       [branch.id]
     );
 
-    res.status(201).json({ ok: true, branch, generated_password: password });
+    // Nunca devolver el hash de la contraseña ni el del PIN
+    const { password: _pw, revenue_pin_hash: _ph, branch_revenue_pin_hash: _bh, ...branchSafe } = branch;
+    res.status(201).json({ ok: true, branch: branchSafe, generated_password: password });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 

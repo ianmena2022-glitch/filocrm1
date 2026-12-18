@@ -122,7 +122,8 @@ router.get('/', auth, async (req, res) => {
     const cols = `id, name, email, phone, city, address, calendly_url,
               service_radius_km, churn_days, wpp_connected, logo_url, msg_templates, booking_slug, membership_plans, schedule, home_service, allow_barber_choice, closed_days, special_hours, barber_closed_days, barber_special_hours,
               sena_enabled, sena_pct, sena_alias, sena_payment_method, timezone, slot_interval_minutes,
-              revenue_pin_enabled, social_links${includeNotifPrefs ? ', notification_prefs' : ''}`;
+              revenue_pin_enabled, revenue_pin_locked, social_links${includeNotifPrefs ? ', notification_prefs' : ''}`;
+    try { await ensurePinLockCol(); } catch (_) {}
     return pool.query(`SELECT ${cols} FROM shops WHERE id=$1`, [req.shopId]);
   }
   try {
@@ -724,6 +725,28 @@ async function verifyAccountPassword(shopId, password) {
   return bcrypt.compare(password, r.rows[0].password);
 }
 
+// PIN puesto por el dueño enterprise: la sucursal no puede activarlo, quitarlo ni cambiarlo
+let _pinLockCol = null;
+function ensurePinLockCol() {
+  if (!_pinLockCol) {
+    _pinLockCol = pool.query('ALTER TABLE shops ADD COLUMN IF NOT EXISTS revenue_pin_locked BOOLEAN DEFAULT FALSE')
+      .catch(e => { _pinLockCol = null; throw e; });
+  }
+  return _pinLockCol;
+}
+async function pinLockedByEnterprise(shopId) {
+  await ensurePinLockCol();
+  const r = await pool.query('SELECT revenue_pin_locked FROM shops WHERE id=$1', [shopId]);
+  return !!(r.rows[0] && r.rows[0].revenue_pin_locked);
+}
+const PIN_LOCKED_MSG = 'El PIN de esta sucursal lo maneja el dueño de la empresa';
+async function rejectIfPinLocked(req, res, next) {
+  try {
+    if (await pinLockedByEnterprise(req.shopId)) return res.status(403).json({ error: PIN_LOCKED_MSG, locked: true });
+    next();
+  } catch (e) { res.status(500).json({ error: e.message }); }
+}
+
 async function verifyStoredPin(shopId, pin) {
   if (!isValidPin(pin)) return false;
   const r = await pool.query('SELECT revenue_pin_hash, revenue_pin_enabled FROM shops WHERE id=$1', [shopId]);
@@ -732,7 +755,7 @@ async function verifyStoredPin(shopId, pin) {
 }
 
 // Activar PIN: requiere la contraseña de la cuenta + un pin nuevo (4 dígitos)
-router.post('/revenue-pin/enable', auth, ownerOnly, async (req, res) => {
+router.post('/revenue-pin/enable', auth, ownerOnly, rejectIfPinLocked, async (req, res) => {
   const { password, pin } = req.body || {};
   if (!isValidPin(pin)) return res.status(400).json({ error: 'El PIN debe ser de 4 dígitos' });
   if (!(await verifyAccountPassword(req.shopId, password))) {
@@ -751,7 +774,7 @@ router.post('/revenue-pin/enable', auth, ownerOnly, async (req, res) => {
 });
 
 // Desactivar: pide PIN actual (o contraseña como fallback)
-router.post('/revenue-pin/disable', auth, ownerOnly, pinRateLimit, async (req, res) => {
+router.post('/revenue-pin/disable', auth, ownerOnly, rejectIfPinLocked, pinRateLimit, async (req, res) => {
   const { pin, password } = req.body || {};
   const okPin = await verifyStoredPin(req.shopId, pin);
   const okPwd = !okPin && password ? await verifyAccountPassword(req.shopId, password) : false;
@@ -765,7 +788,7 @@ router.post('/revenue-pin/disable', auth, ownerOnly, pinRateLimit, async (req, r
 });
 
 // Cambiar PIN sabiendo el anterior
-router.post('/revenue-pin/change', auth, ownerOnly, pinRateLimit, async (req, res) => {
+router.post('/revenue-pin/change', auth, ownerOnly, rejectIfPinLocked, pinRateLimit, async (req, res) => {
   const { old_pin, new_pin } = req.body || {};
   if (!isValidPin(new_pin)) return res.status(400).json({ error: 'El nuevo PIN debe ser de 4 dígitos' });
   if (!(await verifyStoredPin(req.shopId, old_pin))) return res.status(401).json({ error: 'PIN actual incorrecto' });
@@ -779,7 +802,7 @@ router.post('/revenue-pin/change', auth, ownerOnly, pinRateLimit, async (req, re
 });
 
 // Resetear PIN con la contraseña de la cuenta (olvidó el PIN)
-router.post('/revenue-pin/reset', auth, ownerOnly, async (req, res) => {
+router.post('/revenue-pin/reset', auth, ownerOnly, rejectIfPinLocked, async (req, res) => {
   const { password, new_pin } = req.body || {};
   if (!isValidPin(new_pin)) return res.status(400).json({ error: 'El PIN debe ser de 4 dígitos' });
   if (!(await verifyAccountPassword(req.shopId, password))) {

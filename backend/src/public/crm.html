@@ -3389,6 +3389,18 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             </div>
           </div>
 
+          <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--gray);margin:20px 0 14px">PIN DE FACTURACIÓN DE LAS SUCURSALES</div>
+          <div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:14px">
+            <div style="font-size:13px;color:rgba(255,255,255,.55);line-height:1.5;margin-bottom:12px">
+              Oculta los totales mensuales (dashboard, caja, P&amp;L) en el panel de todas tus sucursales. Las facturaciones diarias siguen visibles para que puedan cerrar la caja. Las sucursales no pueden quitarlo ni cambiarlo; vos seguís viendo todo desde acá.
+            </div>
+            <div id="ent-bpin-status" style="font-size:13px;font-weight:600;color:var(--w);margin-bottom:12px">Cargando…</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="ent-bpin-set" onclick="setEntBranchPin()" style="background:rgba(255,209,0,.1);border:1px solid rgba(255,209,0,.3);color:var(--yellow);padding:9px 14px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">🔒 Poner PIN</button>
+              <button type="button" id="ent-bpin-off" onclick="removeEntBranchPin()" style="display:none;background:transparent;border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.65);padding:9px 14px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">Quitar PIN</button>
+            </div>
+          </div>
+
           <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--gray);margin:20px 0 14px">NOTAS INTERNAS</div>
           <div class="form-group">
             <label class="form-label">Notas del grupo (solo visible para vos)</label>
@@ -10580,7 +10592,10 @@ async function loadSettings() {
     if (slotEl) slotEl.value = String(settings.slot_interval_minutes || 30);
 
     // PIN de facturaciones mensuales
-    if (currentShop) currentShop.revenue_pin_enabled = !!settings.revenue_pin_enabled;
+    if (currentShop) {
+      currentShop.revenue_pin_enabled = !!settings.revenue_pin_enabled;
+      currentShop.revenue_pin_locked = !!settings.revenue_pin_locked;
+    }
     try { refreshRevenuePinUI(); } catch(_){}
     // Activar auto-save una vez los campos ya están poblados (evita disparos en el render inicial)
     setTimeout(initCfgAutoSave, 100);
@@ -15783,6 +15798,7 @@ async function openEnterpriseConfig() {
       document.getElementById('ent-shared-wpp-link').value = window.location.origin + '/reservar/' + _entBookingSlug;
     }
     updateEntSharedWppUI();
+    loadEntBranchPin();
     // Cargar status de WPP para mostrar si está conectado o no
     try {
       const wppStatus = await api('GET', '/settings/whatsapp/status');
@@ -15793,6 +15809,46 @@ async function openEnterpriseConfig() {
     } catch(e) { /* ignorar si falla */ }
     document.getElementById('modal-ent-config').style.display = 'flex';
   } catch(e) { showToast('❌','Error',e.message); }
+}
+
+// ── PIN de facturación para todas las sucursales ──
+async function loadEntBranchPin() {
+  const st = document.getElementById('ent-bpin-status');
+  const setBtn = document.getElementById('ent-bpin-set');
+  const offBtn = document.getElementById('ent-bpin-off');
+  if (!st) return;
+  try {
+    const r = await api('GET', '/enterprise/branch-pin');
+    const n = r.branches || 0;
+    const suc = n === 1 ? '1 sucursal' : n + ' sucursales';
+    st.textContent = r.enabled ? `🔒 Activado en ${suc}` : 'Desactivado';
+    st.style.color = r.enabled ? '#4ade80' : 'var(--w)';
+    setBtn.textContent = r.enabled ? '🔑 Cambiar PIN' : '🔒 Poner PIN';
+    offBtn.style.display = r.enabled ? '' : 'none';
+  } catch (e) { st.textContent = 'No se pudo cargar'; }
+}
+async function setEntBranchPin() {
+  const password = await openSecurePrompt({ title: '🔒 PIN de las sucursales', label: 'Confirmá tu contraseña de la cuenta', type: 'password', placeholder: '••••••••' });
+  if (!password) return;
+  const pin = await openSecurePrompt({ title: '🔒 Elegir PIN', label: 'Elegí un PIN de 4 dígitos para tus sucursales', type: 'pin' });
+  if (!pin) return;
+  const conf = await openSecurePrompt({ title: '🔒 Confirmar PIN', label: 'Volvé a ingresar el PIN', type: 'pin' });
+  if (!conf) return;
+  if (conf !== pin) return showToast('⚠️', 'No coinciden', 'Los PIN no coinciden');
+  try {
+    await api('PUT', '/enterprise/branch-pin', { password, pin });
+    showToast('🔒', 'PIN guardado', 'Las sucursales ya piden el PIN para ver los mensuales');
+    loadEntBranchPin();
+  } catch (e) { showToast('❌', 'Error', e.message); }
+}
+async function removeEntBranchPin() {
+  const password = await openSecurePrompt({ title: '🔓 Quitar PIN de las sucursales', label: 'Confirmá tu contraseña de la cuenta', type: 'password', placeholder: '••••••••' });
+  if (!password) return;
+  try {
+    await api('POST', '/enterprise/branch-pin/disable', { password });
+    showToast('✅', 'PIN quitado', 'Las sucursales vuelven a ver los mensuales');
+    loadEntBranchPin();
+  } catch (e) { showToast('❌', 'Error', e.message); }
 }
 
 async function saveEnterpriseConfig() {
@@ -17739,6 +17795,10 @@ async function askRevenuePin() {
 // Toggle en configuración
 async function onRevenuePinToggle(checked) {
   const toggle = document.getElementById('cfg-pin-toggle');
+  if (currentShop && currentShop.revenue_pin_locked) {
+    toggle.checked = true;
+    return showToast('🔒', 'PIN de la empresa', 'Este PIN lo maneja el dueño de la empresa. Pedíselo para ver los mensuales.');
+  }
   if (checked) {
     const password = await openSecurePrompt({ title: '🔒 Activar PIN', label: 'Confirmá tu contraseña de la cuenta', type: 'password', placeholder: '••••••••' });
     if (!password) { toggle.checked = false; return; }
@@ -17817,9 +17877,17 @@ function refreshRevenuePinUI() {
   const a = document.getElementById('cfg-pin-actions');
   if (!t) return;
   const on = isRevenuePinEnabled();
+  const locked = !!(currentShop && currentShop.revenue_pin_locked);
   t.checked = on;
-  if (s) s.textContent = on ? 'Activado · Se pide PIN para ver los mensuales' : 'Desactivado';
-  if (a) a.style.display = on ? 'flex' : 'none';
+  t.disabled = locked;
+  if (t.parentElement) {
+    t.parentElement.style.opacity = locked ? '.5' : '';
+    t.parentElement.style.cursor = locked ? 'not-allowed' : 'pointer';
+  }
+  if (s) s.textContent = locked
+    ? 'Activado por el dueño de la empresa · Pedile el PIN para ver los mensuales'
+    : (on ? 'Activado · Se pide PIN para ver los mensuales' : 'Desactivado');
+  if (a) a.style.display = (on && !locked) ? 'flex' : 'none';
 }
 
 // ─── Exportar todos los datos a Excel (pide el PIN de dueño, o la contraseña si no hay PIN) ───
