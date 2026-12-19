@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const pool   = require('../db/pool');
+const { issuePinPass, checkOwnerPin, samePct } = require('../services/ownerPin');
 const auth   = require('../middleware/auth');
 const wpp    = require('../services/whatsapp');
 
@@ -487,6 +488,8 @@ router.post('/services', auth, ownerOnly, async (req, res) => {
   const { name, price, cost, duration_minutes, commission_pct } = req.body;
   if (!name || !price) return res.status(400).json({ error: 'Nombre y precio son requeridos' });
   try {
+    // Una comisión propia del servicio necesita el PIN del dueño
+    if (parseSvcCommission(commission_pct) !== null && !(await checkOwnerPin(req, res))) return;
     const result = await pool.query(
       // Si el negocio ya ordenó sus servicios, el nuevo va al final; si no, queda por nombre
       `INSERT INTO services (shop_id, name, price, cost, duration_minutes, commission_pct, sort_order, category_id)
@@ -506,6 +509,10 @@ router.put('/services/:id', auth, ownerOnly, async (req, res) => {
   const { name, price, cost, duration_minutes, commission_pct } = req.body;
   if (!name || !price) return res.status(400).json({ error: 'Nombre y precio son requeridos' });
   try {
+    // Cambiar la comisión del servicio necesita el PIN del dueño
+    const cur = await pool.query('SELECT commission_pct FROM services WHERE id=$1 AND shop_id=$2', [req.params.id, req.shopId]);
+    if (!cur.rows.length) return res.status(404).json({ error: 'Servicio no encontrado' });
+    if (!samePct(parseSvcCommission(commission_pct), cur.rows[0].commission_pct) && !(await checkOwnerPin(req, res))) return;
     const result = await pool.query(
       `UPDATE services SET name=$1, price=$2, cost=$3, duration_minutes=$4, commission_pct=$5,
               category_id = CASE WHEN $8::boolean THEN $9::int ELSE category_id END
@@ -823,7 +830,8 @@ router.post('/revenue-pin/verify', auth, ownerOnly, pinRateLimit, async (req, re
   const ok = await verifyStoredPin(req.shopId, pin);
   if (!ok) return res.status(401).json({ error: 'PIN incorrecto' });
   pinAttempts.delete(String(req.shopId)); // un PIN correcto no cuenta contra el límite
-  res.json({ ok: true });
+  // Pase de 15 minutos para cambios protegidos (comisiones, bonos, liquidaciones)
+  res.json({ ok: true, pin_pass: issuePinPass(req.shopId) });
 });
 
 // ── EXPORTAR DATOS A EXCEL ────────────────────────────

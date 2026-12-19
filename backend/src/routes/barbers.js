@@ -3,6 +3,7 @@ const pool   = require('../db/pool');
 const auth   = require('../middleware/auth');
 const { getShopTz, shopDate } = require('../db/shopTz');
 const crypto = require('crypto');
+const { requireOwnerPin, checkOwnerPin, samePct } = require('../services/ownerPin');
 
 // Middleware: solo dueños (no profesionales)
 function ownerOnly(req, res, next) {
@@ -59,6 +60,17 @@ router.post('/invite', auth, ownerOnly, async (req, res) => {
 router.put('/:id', auth, ownerOnly, async (req, res) => {
   const { barber_commission_pct, product_sale_commission_pct, barber_color, name, barber_schedule } = req.body;
   try {
+    // Cambiar una comisión necesita el PIN del dueño (si el local lo tiene activado)
+    if (barber_commission_pct != null || product_sale_commission_pct !== undefined) {
+      const cur = await pool.query(
+        'SELECT barber_commission_pct, product_sale_commission_pct FROM shops WHERE id=$1 AND parent_shop_id=$2 AND is_barber=TRUE',
+        [req.params.id, req.shopId]);
+      if (!cur.rows.length) return res.status(404).json({ error: 'Profesional no encontrado' });
+      const c = cur.rows[0];
+      const changes = (barber_commission_pct != null && !samePct(barber_commission_pct, c.barber_commission_pct))
+        || (product_sale_commission_pct !== undefined && !samePct(product_sale_commission_pct, c.product_sale_commission_pct));
+      if (changes && !(await checkOwnerPin(req, res))) return;
+    }
     // barber_schedule puede ser null (sin restricciones) o un objeto con días
     const scheduleVal = barber_schedule !== undefined
       ? (barber_schedule ? JSON.stringify(barber_schedule) : null)
@@ -326,7 +338,7 @@ router.get('/:id/pending-settlement', auth, ownerOnly, async (req, res) => {
 });
 
 // POST /api/barbers/:id/bonus — agregar un bonus 100% al profesional (sin comisión)
-router.post('/:id/bonus', auth, ownerOnly, async (req, res) => {
+router.post('/:id/bonus', auth, ownerOnly, requireOwnerPin, async (req, res) => {
   const { amount, note } = req.body;
   const amt = parseFloat(amount);
   if (!amt || amt <= 0) return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
@@ -350,7 +362,7 @@ router.post('/:id/bonus', auth, ownerOnly, async (req, res) => {
 });
 
 // DELETE /api/barbers/:id/bonus/:bonusId — eliminar bonus pendiente (no liquidado)
-router.delete('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
+router.delete('/:id/bonus/:bonusId', auth, ownerOnly, requireOwnerPin, async (req, res) => {
   try {
     const result = await pool.query(
       `DELETE FROM barber_bonuses
@@ -367,7 +379,7 @@ router.delete('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
 });
 
 // PUT /api/barbers/:id/bonus/:bonusId — editar monto/nota de bonus pendiente
-router.put('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
+router.put('/:id/bonus/:bonusId', auth, ownerOnly, requireOwnerPin, async (req, res) => {
   const { amount, note } = req.body;
   const amt = parseFloat(amount);
   if (!amt || amt <= 0) return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
@@ -388,7 +400,7 @@ router.put('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
 // POST /api/barbers/:id/settle — crear liquidación
 // payout_splits: [{method, amount}, ...] opcional. Si viene, se registran
 // expense rows separados por método (así la caja aggrega bien por método).
-router.post('/:id/settle', auth, ownerOnly, async (req, res) => {
+router.post('/:id/settle', auth, ownerOnly, requireOwnerPin, async (req, res) => {
   const { notes, payout_splits } = req.body;
   // Todo en una transacción con candado por profesional: si se liquida desde dos lugares a la vez
   // (o algo falla a mitad de camino) no quedan liquidaciones dobles ni turnos a medio marcar.

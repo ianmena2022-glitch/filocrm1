@@ -5783,12 +5783,14 @@ let sillonTargetClients = [];
 let sillonSelectedSlot = '';
 
 // ─── HTTP helper ───
-async function api(method, path, body) {
+async function api(method, path, body, _pinRetry) {
+  const pinPass = window._pinPass && window._pinPass.exp > Date.now() ? window._pinPass.v : null;
   const opts = {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(pinPass ? { 'X-Filo-Pin-Pass': pinPass } : {}),
       ...(method === 'GET' ? { 'Cache-Control': 'no-cache' } : {})
     }
   };
@@ -5811,14 +5813,54 @@ async function api(method, path, body) {
     throw new Error(data.error || 'Suscripción inactiva');
   }
   // Sesión vencida o cerrada (p.ej. la cuenta cambió de rol): volver al login en vez de mostrar errores
-  if (res.status === 401 && token && !path.startsWith('/auth/')) {
+  if (res.status === 401 && token && !path.startsWith('/auth/') && !path.includes('/revenue-pin/')) {   // un PIN equivocado no cierra la sesión
     ['filo_token','filo_shop'].forEach(k => localStorage.removeItem(k));
     showToast('🔒', 'Sesión cerrada', data.error || 'Volvé a iniciar sesión');
     setTimeout(() => window.location.reload(), 1500);
     throw new Error(data.error || 'Sesión cerrada');
   }
+  // Cambio protegido (comisiones, bonos, liquidaciones): pedir el PIN del dueño y reintentar una vez
+  if (res.status === 403 && data.error === 'pin_required' && !_pinRetry) {
+    if (await askOwnerPinPass(data.message)) return api(method, path, body, true);
+    throw new Error('Se necesita el PIN del dueño para este cambio');
+  }
   if (!res.ok) { const err = new Error(data.error || 'Error del servidor'); err.status = res.status; err.data = data; throw err; }
   return data;
+}
+
+// Pide el PIN del dueño y guarda un pase de 15 minutos para los cambios protegidos.
+// Es el mismo PIN de facturación, así que también destapa los montos del mes.
+function savePinPass(r) {
+  if (r && r.pin_pass) window._pinPass = { v: r.pin_pass, exp: Date.now() + 14 * 60 * 1000 };
+}
+async function askOwnerPinPass(reason) {
+  if ((window._failedPinAttempts || 0) >= 5) {
+    showToast('⛔', 'Demasiados intentos', 'Recargá la página o esperá 5 min');
+    return false;
+  }
+  const pin = await openSecurePrompt({
+    title: '🔒 PIN del dueño',
+    label: (reason || 'Este cambio necesita el PIN del dueño') + '. Ingresá el PIN de 4 dígitos.',
+    type: 'pin', placeholder: '••••'
+  });
+  if (!pin) return false;
+  try {
+    const r = await api('POST', '/settings/revenue-pin/verify', { pin }, true);
+    savePinPass(r);
+    window._failedPinAttempts = 0;
+    window._revenuePinSessionOk = true;
+    if (typeof unmaskAllMonthlyRevenue === 'function') unmaskAllMonthlyRevenue();
+    return true;
+  } catch (e) {
+    if (/Demasiados intentos|Error del servidor|Failed to fetch|NetworkError/i.test(e.message || '')) {
+      showToast('⛔', 'No se pudo verificar', e.message);
+      return false;
+    }
+    window._failedPinAttempts = (window._failedPinAttempts || 0) + 1;
+    showToast('❌', 'PIN incorrecto', `Intentos restantes: ${Math.max(0, 5 - window._failedPinAttempts)}`);
+    if (window._failedPinAttempts >= 5) setTimeout(() => { window._failedPinAttempts = 0; }, 5 * 60 * 1000);
+    return false;
+  }
 }
 
 // ─── AUTH ───
@@ -18509,7 +18551,7 @@ async function askRevenuePin() {
   const pin = await openSecurePrompt({ title: '🔒 PIN requerido', label: 'Ingresá tu PIN de 4 dígitos para ver las facturaciones mensuales', type: 'pin', placeholder: '••••' });
   if (!pin) return;
   try {
-    await api('POST', '/settings/revenue-pin/verify', { pin });
+    savePinPass(await api('POST', '/settings/revenue-pin/verify', { pin }));
     window._revenuePinSessionOk = true;
     window._failedPinAttempts = 0;
     showToast('🔓','Desbloqueado','Las facturaciones mensuales están visibles en esta sesión');

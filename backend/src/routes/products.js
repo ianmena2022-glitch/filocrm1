@@ -394,7 +394,9 @@ router.post('/:id/sell', auth, async (req, res) => {
   const isBarber  = req.isBarber && req.parentShopId;
   const shopId    = isBarber ? req.parentShopId : req.shopId;
   const autoBarberId   = isBarber ? req.shopId : (barber_id ? parseInt(barber_id) : null);
-  const autoCommPct    = isBarber ? null : (barber_commission_pct ? parseFloat(barber_commission_pct) : null);
+  // La comisión no se toma del pedido: siempre sale de lo configurado para el profesional
+  // (cambiarla necesita el PIN del dueño en Equipo).
+  const autoCommPct    = null;
 
   // Si el que vende es dueño/sucursal y pasó barber_id, validar que el profesional pertenezca al shop
   if (!isBarber && barber_id) {
@@ -436,7 +438,7 @@ router.post('/:id/sell', auth, async (req, res) => {
         // Usar product_sale_commission_pct si está definido, si no barber_commission_pct
         const prodPct    = barberRow.rows[0]?.product_sale_commission_pct;
         const apptPct    = barberRow.rows[0]?.barber_commission_pct;
-        commPct = prodPct != null ? parseFloat(prodPct) : parseFloat(apptPct || 0);
+        commPct = prodPct != null ? parseFloat(prodPct) : (apptPct != null ? parseFloat(apptPct) : 50);
       }
     }
     commPct = commPct || 0;
