@@ -3,7 +3,7 @@ const pool   = require('../db/pool');
 const auth   = require('../middleware/auth');
 const { getShopTz, shopDate } = require('../db/shopTz');
 const crypto = require('crypto');
-const { requireOwnerPin, checkOwnerPin, samePct } = require('../services/ownerPin');
+const { checkOwnerPin, samePct } = require('../services/ownerPin');
 
 // Middleware: solo dueños (no profesionales)
 function ownerOnly(req, res, next) {
@@ -400,7 +400,7 @@ router.put('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
 // POST /api/barbers/:id/settle — crear liquidación
 // payout_splits: [{method, amount}, ...] opcional. Si viene, se registran
 // expense rows separados por método (así la caja aggrega bien por método).
-router.post('/:id/settle', auth, ownerOnly, requireOwnerPin, async (req, res) => {
+router.post('/:id/settle', auth, ownerOnly, async (req, res) => {
   const { notes, payout_splits } = req.body;
   // Todo en una transacción con candado por profesional: si se liquida desde dos lugares a la vez
   // (o algo falla a mitad de camino) no quedan liquidaciones dobles ni turnos a medio marcar.

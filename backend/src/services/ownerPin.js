@@ -1,4 +1,4 @@
-// PIN del dueño para cambios que tocan la plata del equipo (comisiones y liquidaciones).
+// PIN del dueño para cambios que tocan la plata del equipo (los % de comisión).
 // Es el mismo PIN de facturación: si el local no lo tiene activado, nada cambia.
 // Al verificar el PIN, el servidor entrega un "pase" firmado que dura 15 minutos y el panel
 // lo manda en el encabezado X-Filo-Pin-Pass en los pedidos protegidos.
