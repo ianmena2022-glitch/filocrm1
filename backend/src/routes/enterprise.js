@@ -334,6 +334,28 @@ router.post('/split-main-site', auth, enterpriseOnly, async (req, res) => {
   }
 });
 
+// ── POST /api/enterprise/branches/:id/enter — abrir el panel completo de una sucursal ──
+// Devuelve una sesión de la sucursal marcada con el dueño (actingOwnerId), válida 12 horas.
+router.post('/branches/:id/enter', auth, enterpriseOnly, async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM shops WHERE id=$1 AND parent_enterprise_id=$2 AND is_branch=TRUE', [req.params.id, req.shopId]);
+    const branch = r.rows[0];
+    if (!branch) return res.status(404).json({ error: 'Sucursal no encontrada' });
+    if (branch.subscription_status === 'cancelled') {
+      return res.status(400).json({ error: 'La sucursal está desactivada. Reactivala para entrar.' });
+    }
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({
+      shopId: branch.id, email: branch.email, isBarber: false, parentShopId: null,
+      isEnterpriseOwner: false, isBranch: true, parentEnterpriseId: req.shopId,
+      actingOwnerId: req.shopId,
+    }, process.env.JWT_SECRET, { expiresIn: '12h' });
+    const { shopPayload } = require('./auth');
+    console.log(`[ENTERPRISE] el dueño ${req.shopId} entró a la sucursal ${branch.id}`);
+    res.json({ ok: true, token, shop: shopPayload(branch) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── PUT /api/enterprise/branches/:id — editar sucursal ───────────────────────
 router.put('/branches/:id', auth, enterpriseOnly, async (req, res) => {
   const { name, branch_label, city, address } = req.body;

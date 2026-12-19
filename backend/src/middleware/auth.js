@@ -51,7 +51,7 @@ module.exports = async function auth(req, res, next) {
     try {
       // to_jsonb: funciona aunque la columna password_changed_at todavía no exista
       const r = await pool.query(
-        `SELECT is_enterprise_owner, is_branch, subscription_status, to_jsonb(s)->>'password_changed_at' AS pca FROM shops s WHERE id=$1`,
+        `SELECT is_enterprise_owner, is_branch, subscription_status, parent_enterprise_id, to_jsonb(s)->>'password_changed_at' AS pca FROM shops s WHERE id=$1`,
         [payload.shopId]
       );
       const s = r.rows[0];
@@ -62,8 +62,12 @@ module.exports = async function auth(req, res, next) {
       if (s.is_branch && s.subscription_status === 'cancelled') {
         return res.status(401).json({ error: 'Esta sucursal fue desactivada. Pedile a la cuenta principal que la vuelva a activar.' });
       }
+      // El dueño enterprise entró a una sucursal: la sucursal tiene que seguir siendo suya
+      if (payload.actingOwnerId && (!s.is_branch || s.parent_enterprise_id !== payload.actingOwnerId)) {
+        return res.status(401).json({ error: 'Ya no tenés acceso a esta sucursal. Volvé al panel enterprise.' });
+      }
       // El dueño enterprise le cambió la contraseña a la sucursal: las sesiones abiertas antes se cierran
-      if (payload.isBranch && s.pca && payload.iat && payload.iat * 1000 < new Date(s.pca).getTime() - 1000) {
+      if (payload.isBranch && !payload.actingOwnerId && s.pca && payload.iat && payload.iat * 1000 < new Date(s.pca).getTime() - 1000) {
         return res.status(401).json({ error: 'La contraseña de la sucursal cambió. Volvé a iniciar sesión.' });
       }
     } catch (e) {
@@ -79,7 +83,8 @@ module.exports = async function auth(req, res, next) {
   req.isEnterpriseOwner  = payload.isEnterpriseOwner  || false;
   req.isBranch           = payload.isBranch           || false;
   req.parentEnterpriseId = payload.parentEnterpriseId || null;
-  touchLastSeen(payload.shopId);
+  req.actingOwnerId      = payload.actingOwnerId      || null;   // el dueño enterprise está dentro de esta sucursal
+  if (!req.actingOwnerId) touchLastSeen(payload.shopId);
 
   // Run the rest of the request inside the RLS shop context.
   // pool.query() will automatically set app.shop_id = shopId

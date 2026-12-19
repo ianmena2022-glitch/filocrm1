@@ -2548,6 +2548,12 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .ex-btoday b{color:#fff}
 .ex-bactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
 .ex-bactions .ex-btn{flex:1;justify-content:center;min-height:36px;font-size:12.5px}
+.ex-bactions .ex-enter{flex-basis:100%;min-height:40px;font-size:13.5px}
+#acting-bar{position:sticky;top:0;z-index:9000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px 14px;background:linear-gradient(90deg,#FFD100,#ffb300);color:#000;font:600 13.5px Barlow,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#acting-bar b{font-weight:800}
+#acting-bar button{background:#000;color:#FFD100;border:none;border-radius:8px;padding:7px 14px;font:700 13px Barlow,sans-serif;cursor:pointer;white-space:nowrap}
+#acting-bar button:hover{background:#111}
+@media (max-width:640px){#acting-bar{font-size:12.5px;gap:8px;padding:8px 10px}#acting-bar button{width:100%}}
 .ex-bnew{border:1px dashed rgba(255,209,0,.3);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;color:var(--ex-g);cursor:pointer;background:rgba(255,209,0,.02);font-size:13px}
 .ex-bnew b{font-size:28px;color:var(--ex-y);font-weight:400}
 .ex-bnew:hover{border-color:var(--ex-y);color:#fff}
@@ -2700,7 +2706,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 <script>
   document.getElementById('btn-confirm-logout').addEventListener('click', function() {
     document.getElementById('modal-logout').style.display = 'none';
-    ['filo_token','filo_shop','barber_token','barber_me'].forEach(k => localStorage.removeItem(k));
+    ['filo_token','filo_shop','barber_token','barber_me','filo_owner_session'].forEach(k => localStorage.removeItem(k));
     window.location.reload();
   });
   document.getElementById('btn-cancel-logout').addEventListener('click', function() {
@@ -5876,6 +5882,7 @@ async function login() {
       window.location.href = '/barber';
       return;
     }
+    localStorage.removeItem('filo_owner_session');
     localStorage.setItem('filo_token', token);
     localStorage.setItem('filo_shop', JSON.stringify(currentShop));
     startApp();
@@ -6158,6 +6165,7 @@ async function resendVerification() {
 }
 
 function logout() {
+  if (actingOwnerSession()) { backToEnterprise(); return; }
   document.getElementById('modal-logout').style.display = 'flex';
 }
 
@@ -6732,7 +6740,7 @@ async function checkWppStatus() {
 function reportPwaDevice() {
   try {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (!standalone || !token) return;
+    if (!standalone || !token || actingOwnerSession()) return;
     let id = localStorage.getItem('filo_device_id');
     if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9-]/g, ''); localStorage.setItem('filo_device_id', id); }
     const ua = navigator.userAgent;
@@ -6757,6 +6765,50 @@ function renderTopbarAvatars() {
   });
 }
 
+// ── El dueño entra al panel completo de una sucursal (y vuelve) ──
+// La sesión del dueño queda guardada aparte; la de la sucursal dura 12 horas.
+function actingOwnerSession() {
+  try {
+    const o = JSON.parse(localStorage.getItem('filo_owner_session') || 'null');
+    if (!o || !o.token) return null;
+    if (currentShop && (!currentShop.is_branch || String(currentShop.id) !== String(o.branch_id))) return null;
+    return o;
+  } catch (_) { return null; }
+}
+async function enterEntBranch(id, name) {
+  try {
+    const r = await api('POST', `/enterprise/branches/${id}/enter`);
+    localStorage.setItem('filo_owner_session', JSON.stringify({ token, shop: currentShop, branch_id: id, branch_name: name }));
+    localStorage.setItem('filo_token', r.token);
+    localStorage.setItem('filo_shop', JSON.stringify(r.shop));
+    window.location.reload();
+  } catch (e) { showToast('❌', 'No se pudo entrar a la sucursal', e.message); }
+}
+function backToEnterprise() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem('filo_owner_session') || 'null'); } catch (_) {}
+  localStorage.removeItem('filo_owner_session');
+  if (o && o.token) {
+    localStorage.setItem('filo_token', o.token);
+    localStorage.setItem('filo_shop', JSON.stringify(o.shop || {}));
+  } else {
+    ['filo_token', 'filo_shop'].forEach(k => localStorage.removeItem(k));
+  }
+  window.location.reload();
+}
+function renderActingBar() {
+  const o = actingOwnerSession();
+  let bar = document.getElementById('acting-bar');
+  if (!o) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'acting-bar';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  bar.innerHTML = `<span>🏢 Estás dentro de <b>${escHtml(currentShop?.name || o.branch_name || 'la sucursal')}</b> como dueño de la empresa. Los cambios se guardan en esta sucursal.</span>
+    <button type="button" onclick="backToEnterprise()">← Volver al panel enterprise</button>`;
+}
+
 async function startApp() {
   document.getElementById('auth-screen').style.display = 'none';
 
@@ -6779,6 +6831,8 @@ async function startApp() {
       }
     } catch(e) { /* usar datos cacheados si falla */ }
   }
+
+  renderActingBar();
 
   // Verificar acceso: trial activo, suscripción activa o test. El dueño enterprise paga como
   // cualquier cuenta; profesionales y sucursales dependen de la cuenta que paga (el servidor responde 402).
@@ -7425,6 +7479,7 @@ async function pushSubscribe() {
 // Registrar SW y, si ya hay permiso, auto-suscribir. Si no, mostrar prompt sutil al rato.
 setTimeout(async () => {
   if (typeof token === 'undefined' || !token) return;
+  if (actingOwnerSession()) return;           // el dueño de visita en una sucursal
   if (!('serviceWorker' in navigator)) return;
   await pushRegisterSW();
   if (Notification.permission === 'granted') {
@@ -16146,6 +16201,7 @@ function renderEntBranches() {
         ✂️ ${teamCount} profesional${teamCount === 1 ? '' : 'es'} · 👥 ${exInt(L.client_count)} clientes${b.at_risk ? ` · <span style="color:var(--ex-or)">${b.at_risk} para recuperar</span>` : ''}
       </div>
       <div class="ex-bactions">
+        ${!b.is_main && active ? `<button class="ex-btn y ex-enter" onclick="enterEntBranch(${b.id}, ${jsArg(b.name)})" title="Abrir el panel completo de la sucursal para cambiar su configuración">Entrar a la sucursal →</button>` : ''}
         <button class="ex-btn" onclick="openBranchDetail('${enc}')">Detalle</button>
         <button class="ex-btn" onclick="openBranchCaja(${b.id}, ${jsArg(b.name)})">💰 Caja</button>
         ${b.is_main
@@ -18392,6 +18448,7 @@ function isRevenuePinEnabled() {
   if (!currentShop) return true; // conservador antes del bootstrap
   // El dueño enterprise es el único que ve su panel: sus montos mensuales no se tapan.
   if (currentShop.is_enterprise_owner) return false;
+  if (actingOwnerSession()) return false;     // el dueño dentro de su sucursal
   return !!currentShop.revenue_pin_enabled;
 }
 function isRevenueUnlocked() { return !isRevenuePinEnabled() || !!window._revenuePinSessionOk; }

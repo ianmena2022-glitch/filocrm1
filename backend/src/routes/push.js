@@ -12,6 +12,7 @@ router.get('/public-key', (req, res) => {
 
 // POST /api/push/subscribe — guarda la suscripción del browser
 router.post('/subscribe', auth, async (req, res) => {
+  if (req.actingOwnerId) return res.json({ ok: true, skipped: 'acting_owner' }); // el dueño de visita en una sucursal
   const { endpoint, keys } = req.body || {};
   if (!endpoint || !keys?.p256dh || !keys?.auth) {
     return res.status(400).json({ error: 'subscription inválida' });
@@ -57,6 +58,7 @@ function ensurePwaTable() {
 
 // POST /api/push/device { device_id, platform } — solo lo llama la app instalada
 router.post('/device', auth, async (req, res) => {
+  if (req.actingOwnerId) return res.json({ ok: true, skipped: 'acting_owner' }); // el dueño de visita en una sucursal
   const deviceId = String(req.body?.device_id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   const platform = ['ios', 'android', 'windows', 'mac', 'linux', 'otro'].includes(req.body?.platform) ? req.body.platform : 'otro';
   if (!deviceId) return res.status(400).json({ error: 'device_id requerido' });

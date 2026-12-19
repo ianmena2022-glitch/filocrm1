@@ -817,3 +817,4 @@ router.get('/me', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.shopPayload = shopPayload;   // lo usa el panel enterprise al entrar a una sucursal
