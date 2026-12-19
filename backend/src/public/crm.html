@@ -797,30 +797,6 @@ button, .btn, .nav-item, [role="button"], [onclick] { touch-action: manipulation
   /* Sección padding */
   .ent-section { padding: 0 12px 40px; }
 
-  /* Topbar enterprise en mobile: apilar en dos filas */
-  #sec-enterprise .topbar {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
-    height: auto;
-  }
-  #sec-enterprise .topbar-left h1 {
-    font-size: 16px;
-  }
-  #sec-enterprise .topbar-right {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  #sec-enterprise .topbar-right button {
-    width: 100%;
-    font-size: 12px;
-    padding: 9px 8px;
-    white-space: nowrap;
-  }
-  /* Ocultar avatar duplicado en mobile */
-  #sec-enterprise .topbar-user-group { display: none; }
 
   /* Tabs con scroll horizontal */
   #sec-enterprise > div[style*="border-bottom"] {
@@ -2440,6 +2416,270 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .wa-off-msg.err{background:rgba(255,67,67,.08);border:1px solid rgba(255,67,67,.3);color:#ffb4b4}
 .wa-off-msg.ok{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.3);color:#86efac}
 .wa-off-msg.info{background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.3);color:#bfdbfe}
+
+/* ═══════════ PANEL ENTERPRISE (mismo estilo que la página de admin) ═══════════ */
+#sec-enterprise,.ex-pfroot{--ex-y:#FFD100;--ex-g:#7a8ba8;--ex-b:rgba(255,255,255,.07);--ex-gr:#4ade80;--ex-r:#f87171;--ex-or:#FF9100;--ex-bl:#7cc0ff;
+}
+#sec-enterprise{min-height:100vh;min-height:100dvh;padding:0!important;
+  background:radial-gradient(1200px 600px at 10% -10%,rgba(255,209,0,.05),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(77,163,255,.06),transparent 60%),#000d1f}
+:is(#sec-enterprise,.ex-pfroot) .ex-wrap{max-width:1320px;margin:0 auto;padding:22px 28px 60px}
+:is(#sec-enterprise,.ex-pfroot) .num,:is(#sec-enterprise,.ex-pfroot) .fx-big,:is(#sec-enterprise,.ex-pfroot) .fx-val,:is(#sec-enterprise,.ex-pfroot) .pf-tile .v,:is(#sec-enterprise,.ex-pfroot) .ex-table{font-variant-numeric:tabular-nums}
+.ex-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.ex-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.ex-logo{width:46px;height:46px;flex:0 0 46px;border-radius:14px;background:var(--ex-y);color:#000;font:700 22px Oswald,sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ex-logo img{width:100%;height:100%;object-fit:cover}
+.ex-top h1{font-family:'Oswald',sans-serif;font-size:28px;font-weight:600;letter-spacing:.2px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.ex-sub{font-size:13px;color:var(--ex-g);margin-top:3px}
+.ex-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ex-btn{min-height:40px;border-radius:10px;border:1px solid var(--ex-b);background:rgba(255,255,255,.04);color:#fff;font:600 13px Barlow,sans-serif;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:border-color .15s,background .15s}
+.ex-btn:hover{border-color:rgba(255,255,255,.25)}
+.ex-btn.y{background:var(--ex-y);border-color:var(--ex-y);color:#000}
+.ex-btn.y:hover{box-shadow:0 0 18px rgba(255,209,0,.3)}
+.ex-btn.icon{width:40px;justify-content:center;padding:0;font-size:16px}
+.ex-btn.danger{color:#ff8a8a;border-color:rgba(248,113,113,.25);background:rgba(248,113,113,.06)}
+.ex-link{background:none;border:none;color:var(--ex-y);font:600 12px Barlow,sans-serif;cursor:pointer;padding:0}
+.ex-link:hover{text-decoration:underline}
+
+.ex-live{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--ex-b);border-radius:14px;padding:10px 14px;margin-bottom:18px}
+.ex-live-tag{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:1.3px;color:var(--ex-gr);padding-right:10px;margin-right:4px;border-right:1px solid var(--ex-b)}
+.ex-live-tag i{width:8px;height:8px;border-radius:50%;background:var(--ex-gr);box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:exPulse 2s infinite}
+@keyframes exPulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.ex-live-item{display:flex;align-items:baseline;gap:8px;padding:2px 14px;border-right:1px solid var(--ex-b)}
+.ex-live-item:last-child{border-right:none}
+.ex-live-item span{font-size:12px;color:var(--ex-g)}
+.ex-live-item b{font-family:'Oswald',sans-serif;font-size:17px;font-weight:600}
+
+.ex-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.ex-tabs{display:flex;gap:6px;background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:14px;padding:5px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.ex-tabs::-webkit-scrollbar{display:none}
+.ex-tab{padding:9px 18px;border-radius:10px;font:700 13.5px Barlow,sans-serif;color:rgba(255,255,255,.6);background:transparent;border:none;cursor:pointer;white-space:nowrap}
+.ex-tab:hover{color:#fff;background:rgba(255,255,255,.04)}
+.ex-tab.active{background:var(--ex-y);color:#000}
+.ex-filters{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-left:auto}
+.ex-filters .fs-wrap{flex:0 0 220px;width:220px;min-width:0}
+.ex-seg{flex-shrink:0;display:flex;background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:12px;padding:4px;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.ex-seg::-webkit-scrollbar{display:none}
+.ex-seg button{background:none;border:none;color:var(--ex-g);font:600 12.5px Barlow,sans-serif;padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ex-seg button:hover{color:#fff}
+.ex-seg button.on{background:rgba(255,255,255,.1);color:#fff}
+.ex-select{width:auto!important;min-width:170px;min-height:40px;background:rgba(255,255,255,.04);border:1px solid var(--ex-b);border-radius:10px;color:#fff;font:500 13px Barlow,sans-serif;padding:0 12px;outline:none;cursor:pointer;max-width:230px}
+.ex-select option{background:#0d1e35}
+.ex-range{font-size:12px;color:var(--ex-g);margin:4px 2px 16px}
+.ex-view{animation:exIn .18s ease}
+@keyframes exIn{from{opacity:0;transform:translateY(4px)}}
+#sec-enterprise.ex-loading .ex-view{opacity:.55;transition:opacity .15s}
+
+/* Tarjetas y gráficos (copiados del Resumen de admin) */
+:is(#sec-enterprise,.ex-pfroot) .fx-grid{display:grid;gap:14px;margin-bottom:14px}
+:is(#sec-enterprise,.ex-pfroot) .fx-g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+:is(#sec-enterprise,.ex-pfroot) .fx-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(#sec-enterprise,.ex-pfroot) .fx-g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+:is(#sec-enterprise,.ex-pfroot) .fx-g11{grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#sec-enterprise,.ex-pfroot) .fx-card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--ex-b);border-radius:16px;padding:18px 20px;min-width:0;position:relative}
+:is(#sec-enterprise,.ex-pfroot) .fx-card.hero{background:linear-gradient(135deg,rgba(255,209,0,.12),rgba(255,209,0,.02) 60%);border-color:rgba(255,209,0,.25)}
+:is(#sec-enterprise,.ex-pfroot) .fx-card.slim{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+:is(#sec-enterprise,.ex-pfroot) .fx-lbl{font-size:11px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--ex-g);display:flex;align-items:center;gap:6px}
+:is(#sec-enterprise,.ex-pfroot) .fx-help{cursor:help;opacity:.7;letter-spacing:0}
+:is(#sec-enterprise,.ex-pfroot) .fx-big{font-family:'Oswald',sans-serif;font-size:38px;font-weight:700;line-height:1.1;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .fx-val{font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;line-height:1.15;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .fx-val.sm{font-size:20px;margin-top:0}
+:is(#sec-enterprise,.ex-pfroot) .fx-sub{font-size:12px;color:var(--ex-g);margin-top:6px;line-height:1.4}
+:is(#sec-enterprise,.ex-pfroot) .fx-delta{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:2px 7px;border-radius:99px;margin-right:6px;vertical-align:middle;font-family:Barlow,sans-serif}
+:is(#sec-enterprise,.ex-pfroot) .fx-delta.up{color:var(--ex-gr);background:rgba(74,222,128,.12)}
+:is(#sec-enterprise,.ex-pfroot) .fx-delta.down{color:var(--ex-r);background:rgba(248,113,113,.12)}
+:is(#sec-enterprise,.ex-pfroot) .fx-delta.flat{color:var(--ex-g);background:rgba(255,255,255,.06)}
+:is(#sec-enterprise,.ex-pfroot) .fx-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+:is(#sec-enterprise,.ex-pfroot) .fx-head h3{font-family:'Oswald',sans-serif;font-size:16px;font-weight:600;letter-spacing:.3px;margin:0}
+:is(#sec-enterprise,.ex-pfroot) .fx-head span{font-size:12px;color:var(--ex-g)}
+:is(#sec-enterprise,.ex-pfroot) .fx-list{display:flex;flex-direction:column}
+:is(#sec-enterprise,.ex-pfroot) .fx-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ex-b)}
+:is(#sec-enterprise,.ex-pfroot) .fx-row:last-child{border-bottom:none}
+:is(#sec-enterprise,.ex-pfroot) .fx-row.click{cursor:pointer;border-radius:10px}
+:is(#sec-enterprise,.ex-pfroot) .fx-row.click:hover .fx-row-t b{color:var(--ex-y)}
+:is(#sec-enterprise,.ex-pfroot) .fx-av{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-weight:700;font-size:15px;background:rgba(255,209,0,.12);color:var(--ex-y);overflow:hidden}
+:is(#sec-enterprise,.ex-pfroot) .fx-av img{width:100%;height:100%;object-fit:cover}
+:is(#sec-enterprise,.ex-pfroot) .fx-row-t{flex:1;min-width:0}
+:is(#sec-enterprise,.ex-pfroot) .fx-row-t b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .fx-row-t span{display:block;font-size:11.5px;color:var(--ex-g);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .fx-amt{font-family:'Oswald',sans-serif;font-weight:600;font-size:15px;white-space:nowrap;text-align:right}
+:is(#sec-enterprise,.ex-pfroot) .fx-amt small{display:block;font:600 11px Barlow,sans-serif;color:var(--ex-g)}
+:is(#sec-enterprise,.ex-pfroot) .fx-empty{color:var(--ex-g);font-size:13px;padding:14px 0}
+:is(#sec-enterprise,.ex-pfroot) .ex-meter{height:6px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:6px}
+:is(#sec-enterprise,.ex-pfroot) .ex-meter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ex-y),#ffb300)}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart{width:100%;height:auto;display:block;overflow:visible}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .bar{fill:rgba(255,209,0,.8);transition:fill .15s}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .bar:hover{fill:#ffe57a}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .bar.dim{fill:rgba(255,209,0,.3)}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart text{fill:var(--ex-g);font-size:10px;font-family:Barlow,sans-serif}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .grid{stroke:rgba(255,255,255,.06)}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .line{fill:none;stroke:var(--ex-bl);stroke-width:2}
+:is(#sec-enterprise,.ex-pfroot) .fx-chart .dot{fill:var(--ex-bl)}
+:is(#sec-enterprise,.ex-pfroot) .ex-legend{display:flex;gap:14px;font-size:12px;color:var(--ex-g);margin-top:8px}
+:is(#sec-enterprise,.ex-pfroot) .ex-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+:is(#sec-enterprise,.ex-pfroot) .fx-stack{display:flex;height:12px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.05);margin:6px 0 14px}
+:is(#sec-enterprise,.ex-pfroot) .fx-legend{display:flex;flex-direction:column;gap:9px}
+:is(#sec-enterprise,.ex-pfroot) .fx-legend div{display:flex;align-items:center;gap:8px;font-size:13px}
+:is(#sec-enterprise,.ex-pfroot) .fx-legend i{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+:is(#sec-enterprise,.ex-pfroot) .fx-legend b{margin-left:auto;font-family:'Oswald',sans-serif;font-weight:600}
+:is(#sec-enterprise,.ex-pfroot) .fx-legend em{font-style:normal;color:var(--ex-g);font-size:12px;width:44px;text-align:right}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.3px;white-space:nowrap}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.red{background:rgba(248,113,113,.14);color:var(--ex-r)}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.or{background:rgba(255,145,0,.14);color:var(--ex-or)}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.green{background:rgba(74,222,128,.12);color:var(--ex-gr)}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.blue{background:rgba(77,163,255,.14);color:var(--ex-bl)}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.gray{background:rgba(255,255,255,.07);color:var(--ex-g)}
+:is(#sec-enterprise,.ex-pfroot) .fx-tag.y{background:rgba(255,209,0,.12);color:var(--ex-y)}
+
+/* Sucursales */
+.ex-bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.ex-bcard{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--ex-b);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ex-bcard.off{opacity:.6}
+.ex-bcard-h{display:flex;align-items:flex-start;gap:12px}
+.ex-bcard-h .fx-av{width:42px;height:42px;flex-basis:42px;border-radius:12px;font-size:18px}
+.ex-bcard-t{flex:1;min-width:0}
+.ex-bcard-t b{display:block;font-family:'Oswald',sans-serif;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-bcard-t span{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--ex-g);margin-top:4px}
+.ex-bkpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ex-bkpi{background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:12px;padding:10px 12px;min-width:0}
+.ex-bkpi .k{font-size:11px;color:var(--ex-g)}
+.ex-bkpi .v{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-bkpi .d{font-size:11px;margin-top:2px}
+.ex-btoday{font-size:12.5px;color:rgba(255,255,255,.75);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ex-btoday b{color:#fff}
+.ex-bactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.ex-bactions .ex-btn{flex:1;justify-content:center;min-height:36px;font-size:12.5px}
+.ex-bnew{border:1px dashed rgba(255,209,0,.3);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;color:var(--ex-g);cursor:pointer;background:rgba(255,209,0,.02);font-size:13px}
+.ex-bnew b{font-size:28px;color:var(--ex-y);font-weight:400}
+.ex-bnew:hover{border-color:var(--ex-y);color:#fff}
+
+/* Profesionales */
+.ex-sort{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.ex-sort span{font-size:12px;color:var(--ex-g);margin-right:4px}
+.ex-sort button{background:rgba(255,255,255,.03);border:1px solid var(--ex-b);color:var(--ex-g);font:600 12.5px Barlow,sans-serif;padding:7px 12px;border-radius:99px;cursor:pointer}
+.ex-sort button:hover{color:#fff}
+.ex-sort button.on{border-color:rgba(255,209,0,.45);color:var(--ex-y);background:rgba(255,209,0,.07)}
+.ex-table{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--ex-b);border-radius:16px;overflow:hidden}
+.ex-table table{width:100%;border-collapse:collapse}
+.ex-table th{padding:13px 14px;text-align:right;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--ex-g);border-bottom:1px solid var(--ex-b);white-space:nowrap}
+.ex-table th:first-child,.ex-table th:nth-child(2){text-align:left}
+.ex-table td{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--ex-b);text-align:right;vertical-align:middle;white-space:nowrap}
+.ex-table td:first-child,.ex-table td:nth-child(2){text-align:left}
+.ex-table tr:last-child td{border-bottom:none}
+.ex-table tbody tr{cursor:pointer;transition:background .15s}
+.ex-table tbody tr:hover{background:rgba(255,209,0,.03)}
+.ex-table tbody tr:hover .ex-pname{color:var(--ex-y)}
+.ex-rank{font-family:'Oswald',sans-serif;font-weight:700;color:var(--ex-g);width:34px}
+.ex-rank.top{color:var(--ex-y)}
+.ex-pcell{display:flex;align-items:center;gap:10px;min-width:0}
+.ex-pname{font-weight:600;font-size:13.5px}
+.ex-pbranch{font-size:11.5px;color:var(--ex-g)}
+.ex-strong{font-family:'Oswald',sans-serif;font-weight:600;font-size:15px}
+.ex-d{display:block;font-size:11px;font-weight:700;margin-top:1px}
+.ex-d.up{color:var(--ex-gr)}.ex-d.down{color:var(--ex-r)}.ex-d.flat{color:var(--ex-g)}
+.ex-sharecell{min-width:110px}
+.ex-sharecell .ex-meter{margin-top:4px}
+
+/* Horas pico */
+.ex-heat{display:grid;gap:3px;font-size:10.5px;color:var(--ex-g);overflow-x:auto}
+.ex-heat .c{height:26px;border-radius:5px;background:rgba(255,209,0,.06);position:relative}
+.ex-heat .c[data-v]:hover{outline:1px solid var(--ex-y)}
+.ex-heat .rl{display:flex;align-items:center;padding-right:6px;font-weight:600}
+.ex-heat .cl{text-align:center;padding-top:4px}
+.ex-hbar{display:grid;grid-template-columns:44px 1fr 42px;align-items:center;gap:10px;font-size:13px;padding:6px 0}
+.ex-hbar .t{height:22px;border-radius:7px;background:rgba(255,255,255,.05);overflow:hidden}
+.ex-hbar .t i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--ex-y),#ffb300)}
+.ex-hbar b{font-family:'Oswald',sans-serif;text-align:right;font-weight:600}
+.ex-svc{width:100%;border-collapse:collapse;font-size:13px}
+.ex-svc td{padding:9px 0;border-bottom:1px solid var(--ex-b);vertical-align:middle}
+.ex-svc tr:last-child td{border-bottom:none}
+.ex-svc td.n{text-align:right;font-family:'Oswald',sans-serif;font-weight:600;white-space:nowrap;padding-left:10px}
+.ex-svc td.n small{display:block;font:600 11px Barlow,sans-serif;color:var(--ex-g)}
+
+/* Perfil del profesional */
+:is(#sec-enterprise,.ex-pfroot) .pf-ov{position:fixed;inset:0;z-index:10000;background:rgba(0,6,14,.6);backdrop-filter:blur(3px);display:none}
+:is(#sec-enterprise,.ex-pfroot) .pf-ov.on{display:block;animation:pfFade .15s ease}
+@keyframes pfFade{from{opacity:0}}
+:is(#sec-enterprise,.ex-pfroot) .pf{position:fixed;top:0;right:0;bottom:0;z-index:10001;width:min(780px,100%);background:#04101f;border-left:1px solid var(--ex-b);overflow-y:auto;transform:translateX(100%);transition:transform .22s ease;box-shadow:-20px 0 60px rgba(0,0,0,.5);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+:is(#sec-enterprise,.ex-pfroot) .pf.on{transform:none}
+:is(#sec-enterprise,.ex-pfroot) .pf-top{position:sticky;top:0;z-index:2;background:rgba(4,16,31,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--ex-b);padding:16px 20px;display:flex;gap:14px;align-items:center}
+:is(#sec-enterprise,.ex-pfroot) .pf-av{width:52px;height:52px;flex:0 0 52px;border-radius:15px;background:var(--ex-y);color:#000;font:700 22px Oswald,sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden}
+:is(#sec-enterprise,.ex-pfroot) .pf-av img{width:100%;height:100%;object-fit:cover}
+:is(#sec-enterprise,.ex-pfroot) .pf-name{font-family:'Oswald',sans-serif;font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .pf-sub{font-size:12px;color:var(--ex-g);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+:is(#sec-enterprise,.ex-pfroot) .pf-x{margin-left:auto;flex:0 0 40px;width:40px;height:40px;border-radius:10px;border:1px solid var(--ex-b);background:transparent;color:#fff;font-size:20px;cursor:pointer}
+:is(#sec-enterprise,.ex-pfroot) .pf-body{padding:18px 20px 40px}
+:is(#sec-enterprise,.ex-pfroot) .pf-sec{margin-bottom:20px}
+:is(#sec-enterprise,.ex-pfroot) .pf-sec h4{font-size:11px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--ex-g);margin:0 0 10px;display:flex;justify-content:space-between;gap:8px}
+:is(#sec-enterprise,.ex-pfroot) .pf-sec h4 span{letter-spacing:0;text-transform:none;font-weight:500}
+:is(#sec-enterprise,.ex-pfroot) .pf-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+:is(#sec-enterprise,.ex-pfroot) .pf-tile{background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:12px;padding:12px 14px;min-width:0}
+:is(#sec-enterprise,.ex-pfroot) .pf-tile.hl{background:linear-gradient(135deg,rgba(255,209,0,.1),rgba(255,209,0,.02));border-color:rgba(255,209,0,.22)}
+:is(#sec-enterprise,.ex-pfroot) .pf-tile .k{font-size:11px;color:var(--ex-g)}
+:is(#sec-enterprise,.ex-pfroot) .pf-tile .v{font-family:'Oswald',sans-serif;font-size:21px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .pf-tile .d{font-size:11px;color:var(--ex-g);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#sec-enterprise,.ex-pfroot) .pf-ins{display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:14px;padding:14px 16px}
+:is(#sec-enterprise,.ex-pfroot) .pf-ins div{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:rgba(255,255,255,.85)}
+:is(#sec-enterprise,.ex-pfroot) .pf-ins i{font-style:normal;flex:0 0 22px;text-align:center}
+:is(#sec-enterprise,.ex-pfroot) .pf-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#sec-enterprise,.ex-pfroot) .pf-box{background:rgba(255,255,255,.03);border:1px solid var(--ex-b);border-radius:14px;padding:14px 16px;min-width:0}
+:is(#sec-enterprise,.ex-pfroot) .pf-tbl{width:100%;border-collapse:collapse;font-size:13px}
+:is(#sec-enterprise,.ex-pfroot) .pf-tbl td{padding:9px 0;border-bottom:1px solid var(--ex-b)}
+:is(#sec-enterprise,.ex-pfroot) .pf-tbl tr:last-child td{border-bottom:none}
+:is(#sec-enterprise,.ex-pfroot) .pf-tbl td.n{text-align:right;font-family:'Oswald',sans-serif;font-weight:600;white-space:nowrap}
+:is(#sec-enterprise,.ex-pfroot) .pf-tbl td small{display:block;font-size:11px;color:var(--ex-g)}
+:is(#sec-enterprise,.ex-pfroot) .pf-load{color:var(--ex-g);font-size:13px;padding:30px 0;text-align:center}
+
+@media (max-width:1100px){
+  :is(#sec-enterprise,.ex-pfroot) .fx-g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(#sec-enterprise,.ex-pfroot) .fx-g21{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .ex-table thead{display:none}
+  .ex-table table,.ex-table tbody,.ex-table tr,.ex-table td{display:block;width:100%}
+  .ex-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:14px;border-bottom:1px solid var(--ex-b)}
+  .ex-table tbody tr:last-child{border-bottom:none}
+  .ex-table td{padding:0;border:none;text-align:left!important}
+  .ex-table td.ex-rank{display:none}
+  .ex-table td:nth-child(2){grid-column:1/-1;margin-bottom:4px}
+  .ex-table td[data-l]::before{content:attr(data-l);display:block;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--ex-g);margin-bottom:2px}
+  .ex-table td.ex-sharecell{grid-column:1/-1}
+}
+@media (max-width:768px){
+  :is(#sec-enterprise,.ex-pfroot) .ex-wrap{padding:14px 14px 50px}
+  .ex-top{flex-direction:column;align-items:stretch;gap:12px}
+  .ex-top h1{font-size:21px}
+  .ex-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:stretch}
+  .ex-actions .ex-btn{flex:1 1 0;justify-content:center}
+  .ex-actions .ex-btn.icon{flex:0 0 44px}
+  .ex-actions > :not(.ex-btn):not(.topbar-user-group){flex-basis:100%;justify-content:center}
+  .ex-live{padding:10px 12px;gap:4px}
+  .ex-live-tag{width:100%;border-right:none;padding:0 0 6px}
+  .ex-live-item{flex:1 1 45%;padding:4px 0;border-right:none;flex-direction:column;gap:0}
+  .ex-bar{flex-direction:column;align-items:stretch}
+  .ex-tabs{width:100%}
+  .ex-tab{padding:8px 12px;font-size:12.5px}
+  .ex-filters{flex-direction:column;align-items:stretch;margin-left:0;min-width:0;width:100%}
+  .ex-select{max-width:none;width:100%!important}
+  .ex-filters .fs-wrap{flex:1 1 auto;width:100%}
+  .ex-seg{flex-shrink:1}
+  .ex-bgrid{grid-template-columns:1fr}
+  :is(#sec-enterprise,.ex-pfroot) .fx-big{font-size:32px}
+  :is(#sec-enterprise,.ex-pfroot) .fx-card{padding:16px}
+}
+@media (max-width:640px){
+  :is(#sec-enterprise,.ex-pfroot) .fx-g4,:is(#sec-enterprise,.ex-pfroot) .fx-g11{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(#sec-enterprise,.ex-pfroot) .fx-g11{grid-template-columns:1fr}
+  :is(#sec-enterprise,.ex-pfroot) .fx-g3{grid-template-columns:1fr}
+  :is(#sec-enterprise,.ex-pfroot) .fx-g4 .fx-card.hero{grid-column:1/-1}
+  :is(#sec-enterprise,.ex-pfroot) .fx-g4 .fx-card.hero ~ .fx-card:last-child{grid-column:1/-1}
+  :is(#sec-enterprise,.ex-pfroot) .fx-val{font-size:22px}
+  :is(#sec-enterprise,.ex-pfroot) .fx-card{padding:14px}
+  :is(#sec-enterprise,.ex-pfroot) .pf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(#sec-enterprise,.ex-pfroot) .pf-2{grid-template-columns:1fr}
+  :is(#sec-enterprise,.ex-pfroot) .pf-body{padding:16px 14px 40px}
+  :is(#sec-enterprise,.ex-pfroot) .pf-top{padding:12px 14px}
+  .ex-bkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 <link rel="stylesheet" href="/ui-fx.css?v=6">
 </head>
@@ -3681,123 +3921,177 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 
     <!-- ─── ENTERPRISE ─── -->
     <section id="sec-enterprise" class="section" style="display:none">
-      <div class="topbar">
-        <div class="topbar-left">
-          <h1 id="ent-title-name">🏢 Panel Enterprise</h1>
+      <div class="ex-wrap">
+        <header class="ex-top">
+          <div class="ex-brand">
+            <div class="ex-logo" id="ent-logo">F</div>
+            <div style="min-width:0">
+              <h1 id="ent-title-name">Panel Enterprise</h1>
+              <div class="ex-sub" id="ent-subtitle">Cargando…</div>
+            </div>
+          </div>
+          <div class="topbar-right ex-actions">
+            <button class="ex-btn y" onclick="openCreateBranchModal()">+ Sucursal</button>
+            <button class="ex-btn" onclick="openEnterpriseConfig()">⚙️ Config</button>
+            <button class="ex-btn icon" onclick="loadEnterpriseDashboard()" title="Actualizar" aria-label="Actualizar">↻</button>
+            <button class="ex-btn danger" onclick="logout()">Salir</button>
+            <div class="topbar-user-group" style="display:none"><div class="tb-logout-wrap"><div class="tb-avatar">?</div><span class="tb-uname"></span></div></div>
+          </div>
+        </header>
+
+        <!-- Hoy, en vivo -->
+        <div class="ex-live" id="ent-live">
+          <div class="ex-live-tag"><i></i>HOY</div>
+          <div class="ex-live-item"><span>Facturado</span><b id="ent-live-rev">—</b></div>
+          <div class="ex-live-item"><span>Cortes</span><b id="ent-live-cuts">—</b></div>
+          <div class="ex-live-item"><span>Turnos por atender</span><b id="ent-live-pending">—</b></div>
+          <div class="ex-live-item"><span>Próximo turno</span><b id="ent-live-next">—</b></div>
         </div>
-        <div class="topbar-right" style="display:flex;align-items:center;gap:10px">
-          <button class="btn-add" onclick="openCreateBranchModal()">+ Sucursal</button>
-          <button onclick="openEnterpriseConfig()" style="background:rgba(255,255,255,.07);border:none;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer;font-weight:600">⚙️ Config</button>
-          <button onclick="loadEnterpriseDashboard()" style="background:rgba(255,255,255,.05);border:none;color:var(--gray);padding:8px 10px;border-radius:10px;font-size:13px;cursor:pointer" title="Refrescar">↻</button>
-          <button onclick="logout()" style="background:rgba(255,67,67,0.1);border:1px solid rgba(255,67,67,0.25);color:#ff6b6b;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Barlow,sans-serif">Salir →</button>
-          <div class="topbar-user-group">
-            <div class="tb-logout-wrap" onclick="logout()">
-              <div class="tb-avatar">?</div>
-              <span class="tb-uname"></span>
+
+        <div class="ex-bar">
+          <div class="ex-tabs" role="tablist">
+            <button class="ex-tab active" id="extab-overview" onclick="switchEntTab('overview')">Resumen</button>
+            <button class="ex-tab" id="extab-branches" onclick="switchEntTab('branches')">Sucursales</button>
+            <button class="ex-tab" id="extab-pros" onclick="switchEntTab('pros')">Profesionales</button>
+            <button class="ex-tab" id="extab-ops" onclick="switchEntTab('ops')">Horarios y servicios</button>
+          </div>
+          <div class="ex-filters">
+            <div class="ex-seg" id="ent-period">
+              <button data-p="today">Hoy</button><button data-p="7d">7 días</button><button data-p="month" class="on">Este mes</button><button data-p="last_month">Mes pasado</button><button data-p="90d">90 días</button>
+            </div>
+            <select class="ex-select" id="ent-branch-filter" onchange="setEntBranch(this.value)" aria-label="Sucursal">
+              <option value="">Todas las sucursales</option>
+            </select>
+          </div>
+        </div>
+        <div class="ex-range" id="ent-range"></div>
+
+        <!-- TAB: Resumen -->
+        <div id="exv-overview" class="ex-view">
+          <div class="fx-grid fx-g4">
+            <div class="fx-card hero">
+              <div class="fx-lbl">Facturado <span class="fx-help" title="Turnos cobrados y venta de productos, igual que la caja de cada sucursal">ⓘ</span></div>
+              <div class="fx-big" id="ex-k-fact">—</div>
+              <div class="fx-sub" id="ex-k-fact-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Ganancia neta <span class="fx-help" title="Ingresos menos gastos del local y comisiones, igual que el P&amp;L de cada sucursal">ⓘ</span></div>
+              <div class="fx-val" id="ex-k-net">—</div>
+              <div class="fx-sub" id="ex-k-net-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Cortes</div>
+              <div class="fx-val" id="ex-k-cuts">—</div>
+              <div class="fx-sub" id="ex-k-cuts-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Ticket promedio</div>
+              <div class="fx-val" id="ex-k-ticket">—</div>
+              <div class="fx-sub" id="ex-k-ticket-s"></div>
+            </div>
+          </div>
+          <div class="fx-grid fx-g4">
+            <div class="fx-card">
+              <div class="fx-lbl">Clientes atendidos</div>
+              <div class="fx-val" id="ex-k-clients">—</div>
+              <div class="fx-sub" id="ex-k-clients-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Clientes nuevos <span class="fx-help" title="Clientes que vinieron por primera vez en este período">ⓘ</span></div>
+              <div class="fx-val" id="ex-k-new">—</div>
+              <div class="fx-sub" id="ex-k-new-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Vuelven <span class="fx-help" title="De los clientes atendidos, cuántos ya habían venido antes">ⓘ</span></div>
+              <div class="fx-val" id="ex-k-ret">—</div>
+              <div class="fx-sub" id="ex-k-ret-s"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-lbl">Ausentismo <span class="fx-help" title="Turnos donde el cliente no vino, sobre los turnos que tenían que atenderse">ⓘ</span></div>
+              <div class="fx-val" id="ex-k-noshow">—</div>
+              <div class="fx-sub" id="ex-k-noshow-s"></div>
+            </div>
+          </div>
+          <div class="fx-grid fx-g3">
+            <div class="fx-card slim"><div class="fx-lbl">Propinas</div><div class="fx-val sm" id="ex-k-tips">—</div></div>
+            <div class="fx-card slim"><div class="fx-lbl">Comisiones del equipo</div><div class="fx-val sm" id="ex-k-comm">—</div></div>
+            <div class="fx-card slim"><div class="fx-lbl">Clientes para recuperar <span class="fx-help" title="Clientes que ya pasaron el plazo de inactividad de su sucursal (hasta 120 días sin venir)">ⓘ</span></div><div class="fx-val sm" id="ex-k-risk">—</div></div>
+          </div>
+          <div class="fx-grid fx-g21">
+            <div class="fx-card">
+              <div class="fx-head"><h3>Facturado por día</h3><span id="ex-chart-sub"></span></div>
+              <div id="ex-chart"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-head"><h3>Sucursales</h3><span>facturado</span></div>
+              <div id="ex-branch-mini" class="fx-list"></div>
+            </div>
+          </div>
+          <div class="fx-grid fx-g11">
+            <div class="fx-card">
+              <div class="fx-head"><h3>Mejores profesionales</h3><button class="ex-link" onclick="switchEntTab('pros')">Ver todos →</button></div>
+              <div id="ex-pro-mini" class="fx-list"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-head"><h3>Servicios más pedidos</h3><button class="ex-link" onclick="switchEntTab('ops')">Ver más →</button></div>
+              <div id="ex-svc-mini" class="fx-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: Sucursales -->
+        <div id="exv-branches" class="ex-view" style="display:none">
+          <div class="ex-bgrid" id="ent-branches-grid"></div>
+        </div>
+
+        <!-- TAB: Profesionales -->
+        <div id="exv-pros" class="ex-view" style="display:none">
+          <div class="ex-sort" id="ex-pro-sort">
+            <span>Ordenar por</span>
+            <button data-s="revenue" class="on">Facturado</button><button data-s="cuts">Cortes</button><button data-s="avg_ticket">Ticket</button><button data-s="loyal_rate">Fidelización</button><button data-s="new_clients">Clientes nuevos</button><button data-s="noshow_rate">Ausentismo</button>
+          </div>
+          <div class="ex-table" id="ex-pro-table"></div>
+        </div>
+
+        <!-- TAB: Horarios y servicios -->
+        <div id="exv-ops" class="ex-view" style="display:none">
+          <div class="fx-grid fx-g21">
+            <div class="fx-card">
+              <div class="fx-head"><h3>Horas pico</h3><span>cortes por día y hora</span></div>
+              <div id="ex-heat"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-head"><h3>Días de la semana</h3><span>cortes</span></div>
+              <div id="ex-dow"></div>
+            </div>
+          </div>
+          <div class="fx-grid fx-g11">
+            <div class="fx-card">
+              <div class="fx-head"><h3>Servicios</h3><span>cantidad y facturado</span></div>
+              <div id="ex-svc"></div>
+            </div>
+            <div class="fx-card">
+              <div class="fx-head"><h3>Medios de pago</h3><span>sobre lo atendido</span></div>
+              <div id="ex-pay"></div>
             </div>
           </div>
         </div>
       </div>
 
-
-      <!-- Tabs -->
-      <div style="display:flex;gap:0;padding:0 20px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:16px">
-        <button class="ent-tab active" id="etab-overview" onclick="switchEntTab('overview')">📊 Resumen</button>
-        <button class="ent-tab" id="etab-branches" onclick="switchEntTab('branches')">🏪 Sucursales</button>
-        <button class="ent-tab" id="etab-ranking" onclick="switchEntTab('ranking')">🏆 Ranking</button>
-      </div>
-
-      <!-- TAB: Resumen -->
-      <div id="ent-tab-overview">
-        <!-- KPIs HOY -->
-        <div style="padding:0 20px 8px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--gray)">HOY</div>
-        <div class="ent-kpi-strip" style="margin-bottom:4px">
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">FACTURADO</div>
-            <div class="ent-kpi-value" id="ent-revenue-today">$0</div>
+      <!-- Perfil del profesional (panel lateral; pantalla completa en el celular). Se mueve a <body> al abrirlo. -->
+      <div class="ex-pfroot" id="ex-pfroot">
+      <div class="pf-ov" id="ex-pf-ov" onclick="closeEntPro()"></div>
+      <aside class="pf" id="ex-pf" aria-hidden="true">
+        <div class="pf-top">
+          <div class="pf-av" id="ex-pf-av">?</div>
+          <div style="min-width:0">
+            <div class="pf-name" id="ex-pf-name">—</div>
+            <div class="pf-sub" id="ex-pf-sub"></div>
           </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">CORTES</div>
-            <div class="ent-kpi-value" id="ent-cuts-today">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">PENDIENTES</div>
-            <div class="ent-kpi-value" id="ent-pending-today" style="color:#FF9800">0</div>
-          </div>
+          <button class="pf-x" onclick="closeEntPro()" aria-label="Cerrar">×</button>
         </div>
-
-        <!-- KPIs SEMANA -->
-        <div style="padding:0 20px 8px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--gray)">ÚLTIMOS 7 DÍAS</div>
-        <div class="ent-kpi-strip" style="margin-bottom:4px">
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">FACTURADO</div>
-            <div class="ent-kpi-value" id="ent-revenue-week">$0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">CORTES</div>
-            <div class="ent-kpi-value" id="ent-cuts-week">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">TICKET PROM.</div>
-            <div class="ent-kpi-value" id="ent-avg-ticket" style="color:var(--gray);font-size:16px">$0</div>
-          </div>
-        </div>
-
-        <!-- KPIs MES -->
-        <div style="padding:0 20px 8px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--gray)">ESTE MES</div>
-        <div class="ent-kpi-strip" style="margin-bottom:4px">
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">INGRESOS</div>
-            <div class="ent-kpi-value" id="ent-revenue-month">$0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">CORTES</div>
-            <div class="ent-kpi-value" id="ent-cuts-month">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">GASTOS</div>
-            <div class="ent-kpi-value" id="ent-expenses-month" style="color:#FF4343">$0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">GANANCIA NETA</div>
-            <div class="ent-kpi-value" id="ent-profit-month" style="color:var(--yellow)">$0</div>
-          </div>
-        </div>
-
-        <!-- KPIs EQUIPO -->
-        <div style="padding:0 20px 8px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--gray)">EQUIPO</div>
-        <div class="ent-kpi-strip" style="margin-bottom:20px">
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">SUCURSALES</div>
-            <div class="ent-kpi-value" id="ent-branch-count">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">PROFESIONALES</div>
-            <div class="ent-kpi-value" id="ent-barber-count">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">CLIENTES TOTALES</div>
-            <div class="ent-kpi-value" id="ent-client-count">0</div>
-          </div>
-          <div class="ent-kpi-block">
-            <div class="ent-kpi-label">CLIENTES NUEVOS MES</div>
-            <div class="ent-kpi-value" id="ent-new-clients" style="color:#4CAF50">0</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB: Sucursales -->
-      <div id="ent-tab-branches" style="display:none">
-        <div class="ent-grid" id="ent-branches-grid">
-          <div style="color:var(--gray);font-size:13px;padding:20px">Cargando...</div>
-        </div>
-      </div>
-
-      <!-- TAB: Ranking -->
-      <div id="ent-tab-ranking" style="display:none;padding:0 20px">
-        <div id="ent-ranking-list">
-          <div style="color:var(--gray);font-size:13px;padding:20px 0">Cargando...</div>
-        </div>
+        <div class="pf-body" id="ex-pf-body"></div>
+      </aside>
       </div>
     </section>
 
@@ -15561,146 +15855,528 @@ async function confirmDebtPayment(id, method) {
 // ── ENTERPRISE DASHBOARD ──────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════
 
-let _entData = null; // cache de la última carga
+let _entData = null;      // /enterprise/stats: hoy en vivo y datos de cada sucursal (para editar, caja, detalle)
+let _entIns = null;       // /enterprise/insights: KPIs del período elegido
+let _entTab = 'overview';
+let _entPeriod = localStorage.getItem('filo_ent_period') || 'month';
+let _entBranch = localStorage.getItem('filo_ent_branch') || '';
+let _entProSort = 'revenue';
+let _entLoadSeq = 0;
+
+const EX_DOW = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const EX_DOW_LONG = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const EX_MON = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const EX_PAY = { cash:'Efectivo', transfer:'Transferencia', debit:'Débito', credit:'Crédito', mp:'Mercado Pago', mercadopago:'Mercado Pago', debt:'Fiado', mixed:'Mixto', none:'Sin dato' };
+const EX_PAY_COLOR = ['#FFD100','#7cc0ff','#4ade80','#c084fc','#FF9100','#f87171','#94a3b8','#2dd4bf'];
+
+const exMoney = v => '$' + Math.round(parseFloat(v) || 0).toLocaleString('es-AR');
+const exMoneyK = v => {
+  const x = Math.round(parseFloat(v) || 0), a = Math.abs(x);
+  if (a >= 1e6) return '$' + (x / 1e6).toLocaleString('es-AR', { maximumFractionDigits: a >= 1e7 ? 1 : 2 }) + ' M';
+  if (a >= 1e4) return '$' + Math.round(x / 1e3).toLocaleString('es-AR') + ' mil';
+  return exMoney(x);
+};
+const exInt = v => Math.round(parseFloat(v) || 0).toLocaleString('es-AR');
+const exPct = (v, d = 0) => ((parseFloat(v) || 0) * 100).toLocaleString('es-AR', { maximumFractionDigits: d, minimumFractionDigits: d }) + '%';
+const exDate = s => { const [y, m, d] = String(s).split('-').map(Number); return `${d} ${EX_MON[m - 1]}`; };
+const exInitial = s => (String(s || '?').trim()[0] || '?').toUpperCase();
+function exAvatar(p, cls = 'fx-av') {
+  const style = p.color ? ` style="background:${escHtml(p.color)}22;color:${escHtml(p.color)}"` : '';
+  if (p.photo) return `<div class="${cls}"><img src="${escHtml(p.photo)}" alt="" loading="lazy"></div>`;
+  return `<div class="${cls}"${style}>${escHtml(exInitial(p.name))}</div>`;
+}
+// Variación contra el período anterior. invert: bajar es bueno (ausentismo). pts: diferencia en puntos.
+function exDelta(cur, prev, { invert = false, pts = false, cls = 'fx-delta' } = {}) {
+  cur = parseFloat(cur) || 0; prev = parseFloat(prev) || 0;
+  let txt, dir;
+  if (pts) {
+    const d = (cur - prev) * 100;
+    if (Math.abs(d) < 0.5) { txt = '='; dir = 'flat'; }
+    else { txt = (d > 0 ? '+' : '−') + Math.abs(d).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' pts'; dir = d > 0 ? 'up' : 'down'; }
+  } else if (!prev) {
+    if (!cur) return '';
+    txt = 'nuevo'; dir = 'up';
+  } else {
+    const d = (cur - prev) / Math.abs(prev) * 100;
+    if (Math.abs(d) < 0.5) { txt = '='; dir = 'flat'; }
+    else { txt = (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toLocaleString('es-AR', { maximumFractionDigits: Math.abs(d) < 10 ? 1 : 0 }) + '%'; dir = d > 0 ? 'up' : 'down'; }
+  }
+  if (invert && dir !== 'flat') dir = dir === 'up' ? 'down' : 'up';
+  return `<span class="${cls} ${dir}">${txt}</span>`;
+}
+function exPrevLabel() {
+  const p = _entIns?.range?.period;
+  return { today: 'vs. el mismo día de la semana pasada', '7d': 'vs. los 7 días anteriores', month: 'vs. los mismos días del mes pasado',
+           last_month: 'vs. el mes anterior', '30d': 'vs. los 30 días anteriores', '90d': 'vs. los 90 días anteriores' }[p] || 'vs. el período anterior';
+}
 
 function switchEntTab(tab) {
-  ['overview','branches','ranking'].forEach(t => {
-    document.getElementById(`ent-tab-${t}`).style.display = t === tab ? '' : 'none';
-    document.getElementById(`etab-${t}`)?.classList.toggle('active', t === tab);
+  _entTab = tab;
+  ['overview', 'branches', 'pros', 'ops'].forEach(t => {
+    const v = document.getElementById(`exv-${t}`);
+    if (v) v.style.display = t === tab ? '' : 'none';
+    document.getElementById(`extab-${t}`)?.classList.toggle('active', t === tab);
   });
-  if (tab === 'branches' && _entData) renderEntBranches(_entData.branches);
-  if (tab === 'ranking'  && _entData) renderEntRanking(_entData.branches);
+  renderEntTab();
+}
+function renderEntTab() {
+  if (!_entIns) return;
+  if (_entTab === 'overview') renderEntOverview();
+  if (_entTab === 'branches') renderEntBranches();
+  if (_entTab === 'pros') renderEntPros();
+  if (_entTab === 'ops') renderEntOps();
+}
+function setEntPeriod(p) {
+  _entPeriod = p; localStorage.setItem('filo_ent_period', p);
+  document.querySelectorAll('#ent-period button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  loadEntInsights();
+}
+function setEntBranch(v) {
+  _entBranch = v || ''; localStorage.setItem('filo_ent_branch', _entBranch);
+  loadEntInsights();
 }
 
 async function loadEnterpriseDashboard() {
+  // Controles (una sola vez)
+  const seg = document.getElementById('ent-period');
+  if (seg && !seg.dataset.ready) {
+    seg.dataset.ready = '1';
+    seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setEntPeriod(b.dataset.p)));
+    document.querySelectorAll('#ex-pro-sort button').forEach(b => b.addEventListener('click', () => {
+      _entProSort = b.dataset.s;
+      document.querySelectorAll('#ex-pro-sort button').forEach(x => x.classList.toggle('on', x === b));
+      renderEntPros();
+    }));
+  }
+  document.querySelectorAll('#ent-period button').forEach(b => b.classList.toggle('on', b.dataset.p === _entPeriod));
+  const titleEl = document.getElementById('ent-title-name');
+  if (titleEl) titleEl.textContent = currentShop?.name || 'Panel Enterprise';
+  const logo = document.getElementById('ent-logo');
+  if (logo) logo.innerHTML = currentShop?.logo_url ? `<img src="${escHtml(currentShop.logo_url)}" alt="">` : escHtml(exInitial(currentShop?.name || 'F'));
+  await Promise.all([loadEntLive(), loadEntInsights()]);
+}
+
+async function loadEntLive() {
   try {
     const data = await api('GET', '/enterprise/stats');
     _entData = data;
-    const fmt = v => '$' + Math.round(parseFloat(v||0)).toLocaleString('es-AR');
-    const t = data.totals;
-
-    // Nombre en topbar
-    const titleEl = document.getElementById('ent-title-name');
-    if (titleEl) titleEl.textContent = '🏢 ' + (currentShop?.name || 'Panel Enterprise');
-
-    // KPIs HOY
-    document.getElementById('ent-revenue-today').textContent  = fmt(t.revenue_today);
-    document.getElementById('ent-cuts-today').textContent     = t.cuts_today;
-    document.getElementById('ent-pending-today').textContent  = t.pending_today;
-    // KPIs SEMANA
-    document.getElementById('ent-revenue-week').textContent   = fmt(t.revenue_week);
-    document.getElementById('ent-cuts-week').textContent      = t.cuts_week;
-    document.getElementById('ent-avg-ticket').textContent     = fmt(t.avg_ticket);
-    // KPIs MES — ent-cuts-month es cantidad, se muestra siempre
-    document.getElementById('ent-cuts-month').textContent     = t.cuts_month;
-    if (isRevenueUnlocked()) {
-      document.getElementById('ent-revenue-month').textContent  = fmt(t.ingresos_month ?? t.revenue_month);
-      document.getElementById('ent-expenses-month').textContent = fmt(t.gastos_month ?? t.expenses_month);
-      document.getElementById('ent-profit-month').textContent   = fmt(t.profit_month);
-    } else {
-      applyRevenueMask('ent-revenue-month',  fmt(t.ingresos_month ?? t.revenue_month));
-      applyRevenueMask('ent-expenses-month', fmt(t.gastos_month ?? t.expenses_month));
-      applyRevenueMask('ent-profit-month',   fmt(t.profit_month));
+    const t = data.totals || {};
+    document.getElementById('ent-live-rev').textContent = exMoney(t.revenue_today);
+    document.getElementById('ent-live-cuts').textContent = exInt(t.cuts_today);
+    document.getElementById('ent-live-pending').textContent = exInt(t.pending_today);
+    const next = (data.branches || []).filter(b => b.next_appt).sort((a, b) => a.next_appt.localeCompare(b.next_appt))[0];
+    document.getElementById('ent-live-next').textContent = next ? `${next.next_appt.substring(0, 5)} · ${next.branch_label || next.name}` : 'Sin turnos';
+    const n = (data.branches || []).length, active = (data.branches || []).filter(b => b.subscription_status === 'active').length;
+    document.getElementById('ent-subtitle').textContent =
+      `${n} sucursal${n === 1 ? '' : 'es'}${active < n ? ` · ${active} activa${active === 1 ? '' : 's'}` : ''} · ${exInt(t.barber_count)} profesional${t.barber_count == 1 ? '' : 'es'} · ${exInt(t.client_count)} clientes`;
+    // Filtro de sucursal
+    const sel = document.getElementById('ent-branch-filter');
+    if (sel) {
+      const ids = new Set((data.branches || []).map(b => String(b.id)));
+      if (_entBranch && !ids.has(_entBranch)) { _entBranch = ''; localStorage.removeItem('filo_ent_branch'); }
+      sel.innerHTML = `<option value="">Todas las sucursales</option>` +
+        [...(data.branches || [])].sort((a, b) => a.name.localeCompare(b.name))
+          .map(b => `<option value="${b.id}"${String(b.id) === _entBranch ? ' selected' : ''}>${escHtml(b.name)}</option>`).join('');
+      sel.style.display = (data.branches || []).length > 1 ? '' : 'none';
     }
-    // KPIs EQUIPO
-    document.getElementById('ent-branch-count').textContent   = data.branches.length;
-    document.getElementById('ent-barber-count').textContent   = t.barber_count;
-    document.getElementById('ent-client-count').textContent   = t.client_count;
-    document.getElementById('ent-new-clients').textContent    = '+' + t.new_clients_month;
-
-    // Renderizar el tab activo
-    const activeTab = document.querySelector('.ent-tab.active')?.id?.replace('etab-','') || 'overview';
-    if (activeTab === 'branches') renderEntBranches(data.branches);
-    if (activeTab === 'ranking')  renderEntRanking(data.branches);
-
-  } catch(e) { showToast('❌', 'Error cargando enterprise', e.message); }
+    if (_entTab === 'branches' && _entIns) renderEntBranches();
+  } catch (e) { showToast('❌', 'Error cargando enterprise', e.message); }
 }
 
-function renderEntBranches(branches) {
-  const fmt = v => '$' + Math.round(parseFloat(v||0)).toLocaleString('es-AR');
-  const grid = document.getElementById('ent-branches-grid');
-  if (!branches.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px;color:var(--gray)">
-      <div style="font-size:36px;margin-bottom:12px">🏪</div>
-      <div style="font-size:14px">Sin sucursales todavía.<br>Usá "+ Sucursal" para crear la primera.</div>
-    </div>`;
+async function loadEntInsights() {
+  const seq = ++_entLoadSeq;
+  const sec = document.getElementById('sec-enterprise');
+  sec?.classList.add('ex-loading');
+  try {
+    const q = `period=${encodeURIComponent(_entPeriod)}${_entBranch ? `&branch=${encodeURIComponent(_entBranch)}` : ''}`;
+    const data = await api('GET', `/enterprise/insights?${q}`);
+    if (seq !== _entLoadSeq) return;               // llegó una respuesta vieja: la descarto
+    _entIns = data;
+    const r = data.range || {};
+    const rangeTxt = r.from === r.to ? exDate(r.from) : `${exDate(r.from)} al ${exDate(r.to)}`;
+    document.getElementById('ent-range').textContent = `${rangeTxt} · comparado ${exPrevLabel().replace('vs. ', 'con ')}`;
+    renderEntTab();
+  } catch (e) {
+    if (seq === _entLoadSeq) showToast('❌', 'No se pudieron cargar los números', e.message);
+  } finally {
+    if (seq === _entLoadSeq) sec?.classList.remove('ex-loading');
+  }
+}
+
+// ── Resumen ──
+function renderEntOverview() {
+  const d = _entIns, t = d.totals, p = d.prev;
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  if (!t) {
+    ['fact','net','cuts','ticket','clients','new','ret','noshow'].forEach(k => { set(`ex-k-${k}`, '—'); set(`ex-k-${k}-s`, ''); });
+    set('ex-chart', '<div class="fx-empty">Todavía no hay sucursales.</div>');
+    ['ex-branch-mini','ex-pro-mini','ex-svc-mini'].forEach(id => set(id, ''));
     return;
   }
-  grid.innerHTML = branches.map(b => {
-    const active   = b.subscription_status === 'active';
-    const dotColor = active ? '#4CAF50' : '#FF4343';
-    const bJson    = encodeURIComponent(JSON.stringify(b));
-    const mainBorder = b.is_main ? 'border-color:rgba(255,209,0,0.4);' : '';
-    return `
-    <div class="ent-branch-card${active ? '' : ' inactive'}" style="cursor:pointer;${mainBorder}" onclick="openBranchDetail('${bJson}')">
-      <div class="ent-status-dot" style="background:${dotColor}" title="${active ? 'Activa' : 'Inactiva'}"></div>
-      ${b.wpp_connected ? `<div class="ent-wpp-badge" title="WhatsApp conectado">📱</div>` : ''}
-      ${b.is_main ? `<div style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:rgba(255,209,0,0.12);color:var(--yellow);border:1px solid rgba(255,209,0,0.3);border-radius:4px;padding:2px 7px;margin-bottom:6px">⭐ Sede Principal</div>` : ''}
-      <div class="ent-branch-name">${escHtml(b.name)}</div>
-      ${b.branch_label && !b.is_main ? `<div class="ent-branch-lbl">${b.branch_label}</div>` : ''}
-      ${b.city ? `<div class="ent-branch-stat" style="margin-top:4px;font-size:11px">📍 ${b.city}</div>` : ''}
-      <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;text-align:center">
-          <div style="font-size:9px;color:var(--gray);letter-spacing:.5px">HOY</div>
-          <div style="font-size:15px;font-weight:700;font-family:'Oswald',sans-serif">${fmt(b.revenue_today)}</div>
-          <div style="font-size:10px;color:var(--gray)">${b.cuts_today} cortes</div>
-        </div>
-        <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;text-align:center">
-          <div style="font-size:9px;color:var(--gray);letter-spacing:.5px">MES</div>
-          <div style="font-size:15px;font-weight:700;font-family:'Oswald',sans-serif">${fmtMoneyMasked(b.revenue_month)}</div>
-          <div style="font-size:10px;color:var(--gray)">${b.cuts_month} cortes</div>
-        </div>
-      </div>
-      <div class="ent-branch-stat" style="margin-top:10px">
-        ✂️ <b>${b.barber_count}</b> profesionales · 👥 <b>${b.client_count}</b> clientes
-      </div>
-      ${b.pending_today > 0 ? `<div class="ent-branch-stat" style="color:#FF9800">⏳ ${b.pending_today} turno${b.pending_today>1?'s':''} pendiente${b.pending_today>1?'s':''} hoy</div>` : ''}
-      ${b.next_appt ? `<div class="ent-branch-stat">Próximo: <b>${b.next_appt.substring(0,5)}</b></div>` : ''}
-      <div class="ent-branch-actions" onclick="event.stopPropagation()">
-        ${b.is_main
-          ? `<button class="ent-btn-edit" onclick="showSection('configuracion')">⚙️ Configurar</button>`
-          : `<button class="ent-btn-edit" onclick="openEditBranchModal(decodeURIComponent('${bJson}'))">✏️ Editar</button>
-             ${active
-               ? `<button class="ent-btn-del" onclick="deactivateBranch(${b.id},${jsArg(b.name)})">Desactivar</button>`
-               : `<button class="ent-btn-edit" onclick="reactivateBranch(${b.id},${jsArg(b.name)})">↺ Reactivar</button>`}`
-        }
-      </div>
-    </div>`;
-  }).join('');
+  const vs = exPrevLabel();
+  set('ex-k-fact', exMoney(t.facturado));
+  set('ex-k-fact-s', `${exDelta(t.facturado, p.facturado)}${vs}: ${exMoney(p.facturado)}`);
+  set('ex-k-net', exMoney(t.net));
+  set('ex-k-net-s', `${exDelta(t.net, p.net)}margen ${exPct(t.margin)}`);
+  set('ex-k-cuts', exInt(t.cuts));
+  set('ex-k-cuts-s', `${exDelta(t.cuts, p.cuts)}${t.cuts_per_day.toLocaleString('es-AR', { maximumFractionDigits: 1 })} por día`);
+  set('ex-k-ticket', exMoney(t.avg_ticket));
+  set('ex-k-ticket-s', `${exDelta(t.avg_ticket, p.avg_ticket)}antes ${exMoney(p.avg_ticket)}`);
+  set('ex-k-clients', exInt(t.clients));
+  set('ex-k-clients-s', `${exDelta(t.clients, p.clients)}distintos en el período`);
+  set('ex-k-new', exInt(t.new_clients));
+  set('ex-k-new-s', `${exDelta(t.new_clients, p.new_clients)}${t.clients ? exPct(t.new_clients / t.clients) + ' de los atendidos' : 'primera visita'}`);
+  set('ex-k-ret', exPct(t.return_rate));
+  set('ex-k-ret-s', `${exDelta(t.return_rate, p.return_rate, { pts: true })}${exInt(t.returning)} clientes repitieron`);
+  set('ex-k-noshow', exPct(t.noshow_rate, 1));
+  set('ex-k-noshow-s', `${exDelta(t.noshow_rate, p.noshow_rate, { pts: true, invert: true })}${exInt(t.noshow)} turno${t.noshow === 1 ? '' : 's'} sin venir`);
+  set('ex-k-tips', exMoney(t.tips));
+  set('ex-k-comm', exMoney(t.commissions));
+  set('ex-k-risk', `${exInt(t.at_risk)}`);
+
+  // Gráfico por día (o por semana si el período es largo)
+  let pts = d.series.map(x => ({ label: x.date, v: x.facturado, c: x.cuts }));
+  let unit = 'día';
+  if (pts.length > 45) {
+    const wk = [];
+    for (let i = 0; i < pts.length; i += 7) {
+      const g = pts.slice(i, i + 7);
+      wk.push({ label: g[0].label, v: g.reduce((a, x) => a + x.v, 0), c: g.reduce((a, x) => a + x.c, 0) });
+    }
+    pts = wk; unit = 'semana';
+  }
+  const best = pts.reduce((a, x) => (x.v > (a?.v || 0) ? x : a), null);
+  set('ex-chart-sub', best && best.v ? `mejor ${unit}: ${exDate(best.label)} · ${exMoneyK(best.v)}` : '');
+  const anyMove = pts.some(x => x.v || x.c);
+  set('ex-chart', !anyMove ? '<div class="fx-empty">Sin movimientos en este período.</div>' : pts.length > 1 ? exBarChart(pts, unit) : (pts.length === 1
+    ? `<div style="display:flex;gap:30px;padding:16px 0"><div><div class="fx-lbl">Facturado</div><div class="fx-val">${exMoney(pts[0].v)}</div></div><div><div class="fx-lbl">Cortes</div><div class="fx-val">${exInt(pts[0].c)}</div></div></div>`
+    : '<div class="fx-empty">Sin movimientos en este período.</div>'));
+
+  // Sucursales
+  const bs = [...d.branches].sort((a, b) => b.facturado - a.facturado);
+  const maxB = Math.max(1, ...bs.map(b => b.facturado));
+  set('ex-branch-mini', bs.length ? bs.map(b => `
+    <div class="fx-row">
+      ${exAvatar({ name: b.name })}
+      <div class="fx-row-t"><b>${escHtml(b.name)}</b>
+        <div class="ex-meter"><i style="width:${Math.round(b.facturado / maxB * 100)}%"></i></div></div>
+      <div class="fx-amt">${exMoneyK(b.facturado)}<small>${exDelta(b.facturado, b.prev.facturado, { cls: 'ex-d' }).replace('<span', '<span style="display:inline;margin:0"')}</small></div>
+    </div>`).join('') : '<div class="fx-empty">Sin sucursales.</div>');
+
+  // Profesionales
+  const top = [...d.pros].filter(x => x.cuts).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+  set('ex-pro-mini', top.length ? top.map((x, i) => `
+    <div class="fx-row click" onclick="openEntPro('${x.key}')">
+      ${exAvatar(x)}
+      <div class="fx-row-t"><b>${i === 0 ? '🏆 ' : ''}${escHtml(x.name)}</b><span>${escHtml(x.branch)} · ${exInt(x.cuts)} cortes · ticket ${exMoneyK(x.avg_ticket)}</span></div>
+      <div class="fx-amt">${exMoneyK(x.revenue)}<small>${exPct(x.share)} de los cortes</small></div>
+    </div>`).join('') : '<div class="fx-empty">Sin cortes en este período.</div>');
+
+  // Servicios
+  const totC = d.services.reduce((a, s) => a + s.c, 0) || 1;
+  set('ex-svc-mini', d.services.length ? d.services.slice(0, 5).map(s => `
+    <div class="fx-row">
+      <div class="fx-row-t"><b>${escHtml(s.name)}</b><div class="ex-meter"><i style="width:${Math.round(s.c / totC * 100)}%"></i></div></div>
+      <div class="fx-amt">${exInt(s.c)}<small>${exMoneyK(s.revenue)}</small></div>
+    </div>`).join('') : '<div class="fx-empty">Sin servicios en este período.</div>');
 }
 
-function renderEntRanking(branches) {
-  const fmt = v => '$' + Math.round(parseFloat(v||0)).toLocaleString('es-AR');
-  const el = document.getElementById('ent-ranking-list');
-  const sorted = [...branches].sort((a,b) => parseFloat(b.revenue_month||0) - parseFloat(a.revenue_month||0));
-  const maxRev = parseFloat(sorted[0]?.revenue_month || 1);
-  const medals = ['🥇','🥈','🥉'];
-  const unlocked = isRevenueUnlocked();
-  el.innerHTML = `
-    <div style="font-size:11px;color:var(--gray);font-weight:700;letter-spacing:1px;margin-bottom:12px">RANKING MES — POR FACTURACIÓN</div>
-    ${sorted.map((b, i) => {
-      const pct = unlocked ? Math.round(parseFloat(b.revenue_month||0) / maxRev * 100) : 0;
-      const avgTicket = b.cuts_month > 0 ? parseFloat(b.revenue_month) / b.cuts_month : 0;
-      return `
-      <div style="margin-bottom:16px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-size:18px">${medals[i] || '#' + (i+1)}</span>
-            <div>
-              <div style="font-size:13px;font-weight:700">${escHtml(b.name)}${b.is_main ? ` <span style="font-size:9px;color:var(--yellow);font-weight:700;background:rgba(255,209,0,0.1);border:1px solid rgba(255,209,0,0.25);border-radius:3px;padding:1px 5px">⭐ PRINCIPAL</span>` : b.branch_label ? ` <span style="font-size:10px;color:var(--yellow);font-weight:400">${escHtml(b.branch_label)}</span>` : ''}</div>
-              <div style="font-size:11px;color:var(--gray)">${b.cuts_month} cortes · Ticket prom. ${unlocked ? fmt(avgTicket) : '••••'}</div>
-            </div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:16px;font-weight:700;font-family:'Oswald',sans-serif">${fmtMoneyMasked(b.revenue_month)}</div>
-            <div style="font-size:10px;color:var(--gray)">${b.new_clients_month} clientes nuevos</div>
-          </div>
+function exBarChart(pts, unit) {
+  const W = 640, H = 210, padL = 44, padB = 22, padT = 10;
+  const maxV = Math.max(1, ...pts.map(p => p.v));
+  const maxC = Math.max(1, ...pts.map(p => p.c));
+  const step = (W - padL) / pts.length, bw = Math.max(3, Math.min(26, step * 0.62));
+  const y = v => padT + (H - padT - padB) * (1 - v / maxV);
+  const yc = c => padT + (H - padT - padB) * (1 - c / maxC);
+  const grid = [0, .5, 1].map(f => {
+    const v = maxV * f, yy = y(v);
+    return `<line class="grid" x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${yy + 3}" text-anchor="end">${exMoneyK(v).replace('$', '')}</text>`;
+  }).join('');
+  const every = Math.ceil(pts.length / 10);
+  const bars = pts.map((p, i) => {
+    const x = padL + i * step + (step - bw) / 2, yy = y(p.v);
+    const tip = `${exDate(p.label)}${unit === 'semana' ? ' (semana)' : ''}: ${exMoney(p.v)} · ${p.c} cortes`;
+    const lbl = i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${exDate(p.label)}</text>` : '';
+    return `<rect class="bar${p.v ? '' : ' dim'}" x="${x}" y="${p.v ? yy : H - padB - 2}" width="${bw}" height="${p.v ? Math.max(2, H - padB - yy) : 2}" rx="3"><title>${tip}</title></rect>${lbl}`;
+  }).join('');
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${(padL + i * step + step / 2).toFixed(1)},${yc(p.c).toFixed(1)}`).join(' ');
+  return `<svg class="fx-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Facturado por ${unit}">${grid}${bars}<path class="line" d="${line}"/></svg>
+    <div class="ex-legend"><span><i style="background:#FFD100"></i>Facturado</span><span><i style="background:#7cc0ff"></i>Cortes</span></div>`;
+}
+
+// ── Sucursales ──
+function renderEntBranches() {
+  const grid = document.getElementById('ent-branches-grid');
+  if (!grid || !_entIns) return;
+  const live = Object.fromEntries((_entData?.branches || []).map(b => [b.id, b]));
+  const list = [..._entIns.branches].sort((a, b) => b.facturado - a.facturado);
+  const card = b => {
+    const L = live[b.id] || {};
+    const active = (L.subscription_status || b.subscription_status) === 'active';
+    const enc = encodeURIComponent(JSON.stringify(L.id ? L : b));
+    const teamCount = _entIns.pros.filter(x => x.shop_id === b.id && x.kind === 'barber').length;
+    const kpi = (k, v, d = '') => `<div class="ex-bkpi"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`;
+    return `
+    <div class="ex-bcard${active ? '' : ' off'}">
+      <div class="ex-bcard-h">
+        ${exAvatar({ name: b.name })}
+        <div class="ex-bcard-t"><b>${escHtml(b.name)}</b>
+          <span>
+            <span class="fx-tag ${active ? 'green' : 'red'}">${active ? 'Activa' : 'Inactiva'}</span>
+            ${L.wpp_connected || b.wpp_connected ? '<span class="fx-tag blue">WhatsApp conectado</span>' : '<span class="fx-tag gray">Sin WhatsApp</span>'}
+            ${b.city ? `<span>📍 ${escHtml(b.city)}</span>` : ''}
+          </span>
         </div>
-        <div style="background:rgba(255,255,255,.06);border-radius:4px;height:4px;overflow:hidden">
-          <div style="background:${i===0?'var(--yellow)':i===1?'#C0C0C0':'#CD7F32'};height:100%;width:${pct}%;border-radius:4px;transition:width .5s"></div>
-        </div>
-      </div>`;
-    }).join('')}`;
+      </div>
+      <div class="ex-bkpis">
+        ${kpi('Facturado', exMoneyK(b.facturado), exDelta(b.facturado, b.prev.facturado, { cls: 'ex-d' }))}
+        ${kpi('Ganancia', exMoneyK(b.net), exDelta(b.net, b.prev.net, { cls: 'ex-d' }))}
+        ${kpi('Cortes', exInt(b.cuts), exDelta(b.cuts, b.prev.cuts, { cls: 'ex-d' }))}
+        ${kpi('Ticket prom.', exMoneyK(b.avg_ticket), exDelta(b.avg_ticket, b.prev.avg_ticket, { cls: 'ex-d' }))}
+        ${kpi('Clientes nuevos', exInt(b.new_clients), exDelta(b.new_clients, b.prev.new_clients, { cls: 'ex-d' }))}
+        ${kpi('Ausentismo', exPct(b.noshow_rate, 1), exDelta(b.noshow_rate, b.prev.noshow_rate, { pts: true, invert: true, cls: 'ex-d' }))}
+      </div>
+      <div class="ex-btoday">
+        <span class="fx-tag y">Hoy</span>
+        <span><b>${exMoney(L.revenue_today)}</b> · ${exInt(L.cuts_today)} cortes</span>
+        ${L.pending_today ? `<span>· ${L.pending_today} por atender</span>` : ''}
+        ${L.next_appt ? `<span>· próximo ${L.next_appt.substring(0, 5)}</span>` : ''}
+      </div>
+      <div class="ex-btoday" style="color:var(--ex-g)">
+        ✂️ ${teamCount} profesional${teamCount === 1 ? '' : 'es'} · 👥 ${exInt(L.client_count)} clientes${b.at_risk ? ` · <span style="color:var(--ex-or)">${b.at_risk} para recuperar</span>` : ''}
+      </div>
+      <div class="ex-bactions">
+        <button class="ex-btn" onclick="openBranchDetail('${enc}')">Detalle</button>
+        <button class="ex-btn" onclick="openBranchCaja(${b.id}, ${jsArg(b.name)})">💰 Caja</button>
+        ${b.is_main
+          ? `<button class="ex-btn" onclick="showSection('configuracion')">⚙️ Configurar</button>`
+          : `<button class="ex-btn" onclick="openEditBranchModal(decodeURIComponent('${enc}'))">✏️ Editar</button>
+             ${active
+               ? `<button class="ex-btn danger" onclick="deactivateBranch(${b.id},${jsArg(b.name)})">Desactivar</button>`
+               : `<button class="ex-btn" onclick="reactivateBranch(${b.id},${jsArg(b.name)})">↺ Reactivar</button>`}`}
+      </div>
+    </div>`;
+  };
+  grid.innerHTML = list.map(card).join('') +
+    (_entBranch ? '' : `<div class="ex-bnew" onclick="openCreateBranchModal()"><b>+</b>Sumar una sucursal</div>`);
+}
+
+// ── Profesionales ──
+function renderEntPros() {
+  const el = document.getElementById('ex-pro-table');
+  if (!el || !_entIns) return;
+  const k = _entProSort;
+  const asc = k === 'noshow_rate';
+  const list = [..._entIns.pros].sort((a, b) => {
+    if (!a.cuts !== !b.cuts) return a.cuts ? -1 : 1;              // los que no atendieron van al final
+    return asc ? a[k] - b[k] : b[k] - a[k];
+  });
+  if (!list.length) { el.innerHTML = '<div class="fx-empty" style="padding:30px 20px">Todavía no hay profesionales en el equipo.</div>'; return; }
+  const maxShare = Math.max(0.0001, ...list.map(x => x.share));
+  el.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Profesional</th><th>Cortes</th><th>Facturado</th><th>Ticket</th><th>Clientes</th><th>Nuevos</th><th>Fidelización</th><th>Ausentismo</th><th>Participación</th></tr></thead>
+    <tbody>${list.map((x, i) => `
+      <tr onclick="openEntPro('${x.key}')">
+        <td class="ex-rank${i < 3 && x.cuts ? ' top' : ''}">${x.cuts ? i + 1 : '–'}</td>
+        <td><div class="ex-pcell">${exAvatar(x)}<div style="min-width:0"><div class="ex-pname">${escHtml(x.name)}</div><div class="ex-pbranch">${escHtml(x.branch)}</div></div></div></td>
+        <td data-l="Cortes"><span class="ex-strong">${exInt(x.cuts)}</span>${exDelta(x.cuts, x.cuts_p, { cls: 'ex-d' })}</td>
+        <td data-l="Facturado"><span class="ex-strong">${exMoneyK(x.revenue)}</span>${exDelta(x.revenue, x.revenue_p, { cls: 'ex-d' })}</td>
+        <td data-l="Ticket">${exMoney(x.avg_ticket)}</td>
+        <td data-l="Clientes">${exInt(x.clients)}</td>
+        <td data-l="Nuevos">${exInt(x.new_clients)}</td>
+        <td data-l="Fidelización">${x.clients ? exPct(x.loyal_rate) : '–'}</td>
+        <td data-l="Ausentismo">${x.cuts + x.noshow ? `<span class="fx-tag ${x.noshow_rate >= .12 ? 'red' : x.noshow_rate >= .07 ? 'or' : 'green'}">${exPct(x.noshow_rate, 1)}</span>` : '–'}</td>
+        <td data-l="Participación" class="ex-sharecell">${exPct(x.share)}<div class="ex-meter"><i style="width:${Math.round(x.share / maxShare * 100)}%"></i></div></td>
+      </tr>`).join('')}</tbody></table>`;
+}
+
+// ── Horarios y servicios ──
+function renderEntOps() {
+  const d = _entIns;
+  const heat = d.heatmap || [];
+  const H = document.getElementById('ex-heat');
+  if (H) {
+    if (!heat.length) H.innerHTML = '<div class="fx-empty">Sin cortes en este período.</div>';
+    else {
+      const hours = heat.map(x => x.h);
+      const h0 = Math.min(...hours), h1 = Math.max(...hours);
+      const max = Math.max(...heat.map(x => x.c));
+      const val = (dw, h) => heat.find(x => x.dow === dw && x.h === h)?.c || 0;
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      let html = `<div class="ex-heat" style="grid-template-columns:40px repeat(${h1 - h0 + 1},minmax(22px,1fr))">`;
+      for (const dw of order) {
+        html += `<div class="rl">${EX_DOW[dw]}</div>`;
+        for (let h = h0; h <= h1; h++) {
+          const v = val(dw, h), a = v ? 0.12 + 0.88 * (v / max) : 0;
+          html += `<div class="c"${v ? ` data-v="${v}" style="background:rgba(255,209,0,${a.toFixed(2)})"` : ''} title="${EX_DOW_LONG[dw]} ${h}:00 — ${v} corte${v === 1 ? '' : 's'}"></div>`;
+        }
+      }
+      html += '<div></div>';
+      for (let h = h0; h <= h1; h++) html += `<div class="cl">${h}</div>`;
+      html += '</div>';
+      const peak = [...heat].sort((a, b) => b.c - a.c)[0];
+      html += `<div class="fx-sub" style="margin-top:10px">Momento más cargado: <b style="color:#fff">${EX_DOW_LONG[peak.dow]} de ${peak.h} a ${peak.h + 1} h</b> (${peak.c} cortes en el período).</div>`;
+      H.innerHTML = html;
+    }
+  }
+  const D = document.getElementById('ex-dow');
+  if (D) {
+    const by = [0, 0, 0, 0, 0, 0, 0];
+    heat.forEach(x => { by[x.dow] += x.c; });
+    const max = Math.max(1, ...by);
+    D.innerHTML = heat.length ? [1, 2, 3, 4, 5, 6, 0].map(dw => `
+      <div class="ex-hbar"><span>${EX_DOW[dw]}</span><div class="t"><i style="width:${Math.round(by[dw] / max * 100)}%"></i></div><b>${exInt(by[dw])}</b></div>`).join('')
+      : '<div class="fx-empty">Sin cortes en este período.</div>';
+  }
+  const S = document.getElementById('ex-svc');
+  if (S) {
+    const tot = d.services.reduce((a, s) => a + s.c, 0) || 1;
+    S.innerHTML = d.services.length ? `<table class="ex-svc">${d.services.map(s => `
+      <tr><td><b style="font-weight:600">${escHtml(s.name)}</b><div class="ex-meter"><i style="width:${Math.round(s.c / tot * 100)}%"></i></div></td>
+      <td class="n">${exInt(s.c)}<small>${exPct(s.c / tot)}</small></td><td class="n">${exMoneyK(s.revenue)}<small>ticket ${exMoneyK(s.c ? s.revenue / s.c : 0)}</small></td></tr>`).join('')}</table>`
+      : '<div class="fx-empty">Sin servicios en este período.</div>';
+  }
+  const P = document.getElementById('ex-pay');
+  if (P) {
+    const tot = d.payments.reduce((a, x) => a + x.amount, 0);
+    P.innerHTML = tot ? `
+      <div class="fx-stack">${d.payments.map((x, i) => `<i style="width:${(x.amount / tot * 100).toFixed(2)}%;background:${EX_PAY_COLOR[i % EX_PAY_COLOR.length]}" title="${EX_PAY[x.m] || x.m}"></i>`).join('')}</div>
+      <div class="fx-legend">${d.payments.map((x, i) => `<div><i style="background:${EX_PAY_COLOR[i % EX_PAY_COLOR.length]}"></i>${escHtml(EX_PAY[x.m] || x.m)}<b>${exMoneyK(x.amount)}</b><em>${exPct(x.amount / tot)}</em></div>`).join('')}</div>`
+      : '<div class="fx-empty">Sin cobros en este período.</div>';
+  }
+}
+
+// ── Perfil de cada profesional ──
+async function openEntPro(key) {
+  // La sección tiene transform (animación de entrada): fuera de ella el panel fijo se ubica respecto de la pantalla
+  const root = document.getElementById('ex-pfroot');
+  if (root && root.parentElement !== document.body) document.body.appendChild(root);
+  const pf = document.getElementById('ex-pf'), ov = document.getElementById('ex-pf-ov');
+  const body = document.getElementById('ex-pf-body');
+  const base = _entIns?.pros.find(x => x.key === key) || { name: '…' };
+  document.getElementById('ex-pf-av').outerHTML = exAvatar(base, 'pf-av').replace('class="pf-av"', 'class="pf-av" id="ex-pf-av"');
+  document.getElementById('ex-pf-name').textContent = base.name;
+  document.getElementById('ex-pf-sub').innerHTML = base.branch ? `<span class="fx-tag gray">📍 ${escHtml(base.branch)}</span>` : '';
+  body.innerHTML = '<div class="pf-load">Cargando el perfil…</div>';
+  ov.classList.add('on'); pf.classList.add('on'); pf.setAttribute('aria-hidden', 'false');
+  pf.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  try {
+    const d = await api('GET', `/enterprise/pros/${encodeURIComponent(key)}/profile?period=${encodeURIComponent(_entPeriod)}`);
+    if (!pf.classList.contains('on')) return;
+    renderEntPro(d, base);
+  } catch (e) {
+    body.innerHTML = `<div class="pf-load">No se pudo cargar el perfil. ${escHtml(e.message || '')}</div>`;
+  }
+}
+function closeEntPro() {
+  document.getElementById('ex-pf')?.classList.remove('on');
+  document.getElementById('ex-pf-ov')?.classList.remove('on');
+  document.getElementById('ex-pf')?.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('ex-pf')?.classList.contains('on')) closeEntPro(); });
+
+function renderEntPro(d, base) {
+  const c = d.cur, p = d.prev, net = d.network, pro = d.pro;
+  // Posición en el equipo según el período actual
+  const ranked = [...(_entIns?.pros || [])].filter(x => x.cuts).sort((a, b) => b.revenue - a.revenue);
+  const pos = ranked.findIndex(x => x.key === pro.key) + 1;
+  document.getElementById('ex-pf-name').textContent = pro.name;
+  document.getElementById('ex-pf-av').outerHTML = exAvatar(pro, 'pf-av').replace('class="pf-av"', 'class="pf-av" id="ex-pf-av"');
+  const sub = [];
+  if (pro.branch) sub.push(`<span class="fx-tag gray">📍 ${escHtml(pro.branch)}</span>`);
+  if (pos) sub.push(`<span class="fx-tag ${pos === 1 ? 'y' : 'blue'}">${pos === 1 ? '🏆 ' : ''}#${pos} de ${ranked.length} en facturado</span>`);
+  if (pro.kind === 'barber' && pro.commission_pct) sub.push(`<span class="fx-tag gray">Comisión ${exInt(pro.commission_pct)}%</span>`);
+  if (pro.first_cut) { const [y, m] = pro.first_cut.split('-').map(Number); sub.push(`<span>Atiende desde ${EX_MON[m - 1]} ${y}</span>`); }
+  document.getElementById('ex-pf-sub').innerHTML = sub.join('');
+
+  // Lo más importante, en palabras
+  const ins = [];
+  if (c.cuts) {
+    const tk = net.avg_ticket ? (c.avg_ticket - net.avg_ticket) / net.avg_ticket : 0;
+    if (Math.abs(tk) >= 0.05) ins.push(['💵', `Su ticket promedio (${exMoney(c.avg_ticket)}) está <b>${exPct(Math.abs(tk))} ${tk > 0 ? 'arriba' : 'abajo'}</b> del promedio de la red (${exMoney(net.avg_ticket)}).`]);
+    else ins.push(['💵', `Su ticket promedio (${exMoney(c.avg_ticket)}) está en línea con el de la red.`]);
+    const cv = net.cuts_per_pro ? (c.cuts - net.cuts_per_pro) / net.cuts_per_pro : 0;
+    if (Math.abs(cv) >= 0.08) ins.push(['✂️', `Hizo <b>${exPct(Math.abs(cv))} ${cv > 0 ? 'más' : 'menos'} cortes</b> que el promedio por profesional (${exInt(net.cuts_per_pro)}). Es el ${exPct(net.share)} de los cortes de la red.`]);
+    if (p.cuts) {
+      const g = (c.cuts - p.cuts) / p.cuts;
+      if (Math.abs(g) >= 0.05) ins.push([g > 0 ? '📈' : '📉', `${g > 0 ? 'Creció' : 'Bajó'} <b>${exPct(Math.abs(g))}</b> en cortes ${exPrevLabel()}.`]);
+    }
+    if (c.clients) ins.push(['🔁', c.loyal_rate >= 0.6 ? `Muy buena fidelización: <b>${exPct(c.loyal_rate)}</b> de sus clientes ya se habían atendido con ${pro.kind === 'barber' ? 'esta persona' : 'este local'}.`
+      : c.loyal_rate >= 0.35 ? `Fidelización media: <b>${exPct(c.loyal_rate)}</b> de sus clientes vuelven con ${pro.kind === 'barber' ? 'esta persona' : 'este local'}.`
+      : `Fidelización baja: solo <b>${exPct(c.loyal_rate)}</b> de sus clientes ya se habían atendido antes con ${pro.kind === 'barber' ? 'esta persona' : 'este local'}.`]);
+    if (c.noshow_rate >= 0.1) ins.push(['⚠️', `Ausentismo alto: <b>${exPct(c.noshow_rate, 1)}</b> de sus turnos no vinieron. Conviene revisar recordatorios o pedir seña.`]);
+    const dow = [...d.by_dow].sort((a, b) => b.c - a.c)[0];
+    const hr = [...d.by_hour].sort((a, b) => b.c - a.c)[0];
+    if (dow && hr) ins.push(['🕒', `Su día más fuerte es el <b>${EX_DOW_LONG[dow.dow]}</b> y su horario más pedido, de <b>${hr.h} a ${hr.h + 1} h</b>.`]);
+    if (d.services[0]) ins.push(['⭐', `Lo que más hace: <b>${escHtml(d.services[0].name)}</b> (${exPct(d.services[0].c / (c.cuts || 1))} de sus cortes).`]);
+  } else {
+    ins.push(['💤', 'No tuvo cortes en este período. Probá con otro período arriba.']);
+  }
+
+  const tile = (k, v, dlt = '', sub2 = '', hl = false) => `<div class="pf-tile${hl ? ' hl' : ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${dlt}${sub2}</div></div>`;
+  const dd = (a, b, o) => exDelta(a, b, { ...(o || {}), cls: 'fx-delta' });
+
+  // Serie diaria (o semanal)
+  let pts = d.series.map(x => ({ label: x.date, v: x.revenue, c: x.cuts }));
+  let unit = 'día';
+  if (pts.length > 45) {
+    const wk = [];
+    for (let i = 0; i < pts.length; i += 7) { const g = pts.slice(i, i + 7); wk.push({ label: g[0].label, v: g.reduce((a, x) => a + x.v, 0), c: g.reduce((a, x) => a + x.c, 0) }); }
+    pts = wk; unit = 'semana';
+  }
+  const maxM = Math.max(1, ...d.months.map(m => m.revenue));
+  const svcTot = d.services.reduce((a, s) => a + s.c, 0) || 1;
+  const byD = [0, 0, 0, 0, 0, 0, 0]; d.by_dow.forEach(x => { byD[x.dow] = x.c; });
+  const maxD = Math.max(1, ...byD);
+  const hrs = [...d.by_hour].sort((a, b) => a.h - b.h);
+  const maxH = Math.max(1, ...hrs.map(x => x.c));
+
+  document.getElementById('ex-pf-body').innerHTML = `
+    <div class="pf-sec"><h4>Lo más importante <span>${exPrevLabel()}</span></h4>
+      <div class="pf-ins">${ins.map(([i, t]) => `<div><i>${i}</i><span>${t}</span></div>`).join('')}</div>
+    </div>
+    <div class="pf-sec"><h4>Números del período</h4>
+      <div class="pf-tiles">
+        ${tile('Facturado', exMoneyK(c.revenue), dd(c.revenue, p.revenue), '', true)}
+        ${tile('Cortes', exInt(c.cuts), dd(c.cuts, p.cuts), '', true)}
+        ${tile('Ticket promedio', exMoney(c.avg_ticket), dd(c.avg_ticket, p.avg_ticket))}
+        ${tile('Cortes por día', c.cuts_per_day.toLocaleString('es-AR', { maximumFractionDigits: 1 }), '', `${c.days_worked} día${c.days_worked === 1 ? '' : 's'} trabajado${c.days_worked === 1 ? '' : 's'}`)}
+        ${tile('Clientes', exInt(c.clients), dd(c.clients, p.clients))}
+        ${tile('Clientes nuevos', exInt(c.new_clients), dd(c.new_clients, p.new_clients))}
+        ${tile('Fidelización', c.clients ? exPct(c.loyal_rate) : '–', '', `${exInt(c.loyal)} repitieron`)}
+        ${tile('Ausentismo', c.cuts + c.noshow ? exPct(c.noshow_rate, 1) : '–', dd(c.noshow_rate, p.noshow_rate, { pts: true, invert: true }), ` ${c.noshow} sin venir`)}
+        ${tile('Propinas', exMoneyK(c.tips), dd(c.tips, p.tips))}
+        ${pro.kind === 'barber' ? tile('Comisión generada', exMoneyK(c.commission)) : ''}
+        ${tile('Cancelados', exInt(c.cancelled))}
+        ${tile('Participación', exPct(net.share), '', 'de los cortes de la red')}
+      </div>
+    </div>
+    <div class="pf-sec"><h4>Facturado por ${unit}</h4>
+      <div class="pf-box">${pts.length > 1 && c.cuts ? exBarChart(pts, unit) : '<div class="fx-empty">Sin cortes para graficar.</div>'}</div>
+    </div>
+    <div class="pf-2">
+      <div class="pf-sec pf-box"><h4>Últimos 6 meses</h4>
+        ${d.months.length ? d.months.map(m => { const [y, mo] = m.month.split('-').map(Number); return `
+          <div class="ex-hbar" style="grid-template-columns:52px 1fr 74px"><span>${EX_MON[mo - 1]} ${String(y).slice(2)}</span><div class="t"><i style="width:${Math.round(m.revenue / maxM * 100)}%"></i></div><b>${exMoneyK(m.revenue)}</b></div>`; }).join('')
+          : '<div class="fx-empty">Sin historial.</div>'}
+      </div>
+      <div class="pf-sec pf-box"><h4>Servicios</h4>
+        ${d.services.length ? `<table class="pf-tbl">${d.services.map(s => `<tr><td>${escHtml(s.name)}<div class="ex-meter"><i style="width:${Math.round(s.c / svcTot * 100)}%"></i></div></td><td class="n">${exInt(s.c)}<small>${exMoneyK(s.revenue)}</small></td></tr>`).join('')}</table>`
+          : '<div class="fx-empty">Sin servicios en este período.</div>'}
+      </div>
+      <div class="pf-sec pf-box"><h4>Días de la semana</h4>
+        ${c.cuts ? [1, 2, 3, 4, 5, 6, 0].map(dw => `<div class="ex-hbar"><span>${EX_DOW[dw]}</span><div class="t"><i style="width:${Math.round(byD[dw] / maxD * 100)}%"></i></div><b>${byD[dw]}</b></div>`).join('') : '<div class="fx-empty">Sin datos.</div>'}
+      </div>
+      <div class="pf-sec pf-box"><h4>Horarios</h4>
+        ${hrs.length ? hrs.map(x => `<div class="ex-hbar"><span>${x.h} h</span><div class="t"><i style="width:${Math.round(x.c / maxH * 100)}%"></i></div><b>${x.c}</b></div>`).join('') : '<div class="fx-empty">Sin datos.</div>'}
+      </div>
+    </div>
+    <div class="pf-sec pf-box"><h4>Mejores clientes <span>en el período</span></h4>
+      ${d.top_clients.length ? `<table class="pf-tbl">${d.top_clients.map(x => `<tr><td>${escHtml(x.name)}<small>última visita ${exDate(x.last_date)}</small></td><td class="n">${x.visits} visita${x.visits === 1 ? '' : 's'}<small>${exMoney(x.spent)}</small></td></tr>`).join('')}</table>`
+        : '<div class="fx-empty">Sin clientes en este período.</div>'}
+    </div>`;
 }
 
 function openBranchDetail(encoded) {

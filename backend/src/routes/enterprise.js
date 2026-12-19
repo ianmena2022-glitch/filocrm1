@@ -513,6 +513,42 @@ router.get('/stats', auth, enterpriseOnly, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── KPIs por período: red, sucursales, profesionales, horarios y servicios ───
+const { buildInsights, buildProProfile } = require('../services/enterpriseInsights');
+
+async function ownerScopeShops(ownerId) {
+  const r = await pool.query(
+    `SELECT s.id, s.name, s.branch_label, s.city, s.subscription_status, s.wpp_connected, (s.id=$1) AS is_main
+       FROM shops s
+      WHERE (s.id=$1 AND ${OWNER_HAS_SITE_DATA_SQL}) OR (s.parent_enterprise_id=$1 AND s.is_branch=TRUE)
+      ORDER BY s.name`,
+    [ownerId]
+  );
+  return r.rows;
+}
+
+// GET /api/enterprise/insights?period=month|last_month|today|7d|30d|90d&branch=<id>
+router.get('/insights', auth, enterpriseOnly, async (req, res) => {
+  try {
+    let shops = await ownerScopeShops(req.shopId);
+    const branch = parseInt(req.query.branch, 10);
+    if (branch) shops = shops.filter((s) => s.id === branch);
+    const today = shopDate(await getShopTz(shops[0]?.id || req.shopId));
+    res.json(await buildInsights(shops, String(req.query.period || 'month'), today));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /api/enterprise/pros/:key/profile?period= — key: b<id> (profesional) o s<id> (cuenta del local)
+router.get('/pros/:key/profile', auth, enterpriseOnly, async (req, res) => {
+  try {
+    const shops = await ownerScopeShops(req.shopId);
+    const today = shopDate(await getShopTz(shops[0]?.id || req.shopId));
+    const data = await buildProProfile(shops, req.params.key, String(req.query.period || 'month'), today);
+    if (!data) return res.status(404).json({ error: 'Profesional no encontrado' });
+    res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── GET /api/enterprise/config — configuración del owner ─────────────────────
 router.get('/config', auth, enterpriseOnly, async (req, res) => {
   try {
