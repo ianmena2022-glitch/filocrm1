@@ -338,7 +338,7 @@ router.get('/:id/pending-settlement', auth, ownerOnly, async (req, res) => {
 });
 
 // POST /api/barbers/:id/bonus — agregar un bonus 100% al profesional (sin comisión)
-router.post('/:id/bonus', auth, ownerOnly, requireOwnerPin, async (req, res) => {
+router.post('/:id/bonus', auth, ownerOnly, async (req, res) => {
   const { amount, note } = req.body;
   const amt = parseFloat(amount);
   if (!amt || amt <= 0) return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
@@ -362,7 +362,7 @@ router.post('/:id/bonus', auth, ownerOnly, requireOwnerPin, async (req, res) => 
 });
 
 // DELETE /api/barbers/:id/bonus/:bonusId — eliminar bonus pendiente (no liquidado)
-router.delete('/:id/bonus/:bonusId', auth, ownerOnly, requireOwnerPin, async (req, res) => {
+router.delete('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
   try {
     const result = await pool.query(
       `DELETE FROM barber_bonuses
@@ -379,7 +379,7 @@ router.delete('/:id/bonus/:bonusId', auth, ownerOnly, requireOwnerPin, async (re
 });
 
 // PUT /api/barbers/:id/bonus/:bonusId — editar monto/nota de bonus pendiente
-router.put('/:id/bonus/:bonusId', auth, ownerOnly, requireOwnerPin, async (req, res) => {
+router.put('/:id/bonus/:bonusId', auth, ownerOnly, async (req, res) => {
   const { amount, note } = req.body;
   const amt = parseFloat(amount);
   if (!amt || amt <= 0) return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
