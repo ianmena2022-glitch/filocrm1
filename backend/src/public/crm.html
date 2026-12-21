@@ -3068,7 +3068,7 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
             <button type="button" class="cj-daybtn" onclick="cajaShiftDay(-1)" aria-label="Día anterior">‹</button>
             <label class="cj-datelabel">
               <span id="caja-date-text">Hoy</span>
-              <input type="date" id="caja-date" onchange="loadCashSummary()" class="cj-dateinput" aria-label="Elegir fecha">
+              <input type="date" id="caja-date" onchange="loadCashSummary({ user: true })" class="cj-dateinput" aria-label="Elegir fecha">
             </label>
             <button type="button" class="cj-daybtn" onclick="cajaShiftDay(1)" aria-label="Día siguiente">›</button>
           </div>
@@ -15308,11 +15308,16 @@ function renderCajaMovements() {
   }).join('');
 }
 
-async function loadCashSummary() {
+// opts.user: la fecha la eligió la persona. Si no (refresco después de cobrar, guardar un gasto, etc.)
+// y la caja quedó en un día anterior con el PIN activo, se vuelve a hoy sin pedir el PIN.
+async function loadCashSummary(opts) {
   const dateInput = document.getElementById('caja-date');
   if (!dateInput) return;
   // Si no tiene fecha, poner hoy
   if (!dateInput.value) {
+    dateInput.value = shopToday();
+  }
+  if (dateInput.value < shopToday() && cajaPinNeeded() && !(opts && opts.user)) {
     dateInput.value = shopToday();
   }
   const date = dateInput.value;
