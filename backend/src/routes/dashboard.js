@@ -2,6 +2,22 @@ const router = require('express').Router();
 const pool   = require('../db/pool');
 const auth   = require('../middleware/auth');
 const { getShopTz, shopDate } = require('../db/shopTz');
+const { pinMissing } = require('../services/ownerPin');
+
+// Con el PIN de facturación activo, la caja de días anteriores (historial de cierres, detalle de un
+// cierre, ir a otro día, comparativas) solo se ve con el PIN del dueño. La caja de hoy sigue libre
+// para poder cobrar y cerrarla. always=true: la ruta siempre muestra días pasados.
+const PIN_PAST = { error: 'pin_required', message: 'Ver la caja de días anteriores necesita el PIN del dueño' };
+const pastCashPin = (always) => async (req, res, next) => {
+  try {
+    if (!always) {
+      const date = String(req.query.date || '').slice(0, 10);
+      if (!date || date >= shopDate(await getShopTz(req.shopId))) return next();
+    }
+    if (await pinMissing(req)) return res.status(403).json(PIN_PAST);
+    next();
+  } catch (e) { res.status(500).json({ error: e.message }); }
+};
 const { paidPriceSql, computeNet, dayCommissions, computeDayClose, saveDayClose, methodMovementsForDay, methodFlowForDay, dailySeries, monthReport, dayMovements } = require("../services/cashMath");
 
 // GET /api/dashboard/today
@@ -359,7 +375,7 @@ router.delete('/expenses/:id', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash?date=YYYY-MM-DD — resumen de caja del día
-router.get('/cash', auth, async (req, res) => {
+router.get('/cash', auth, pastCashPin(false), async (req, res) => {
   const date = req.query.date || shopDate(await getShopTz(req.shopId));
   const shopId = req.shopId;
   try {
@@ -501,7 +517,7 @@ router.get('/cash', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash/method-detail?date=&method= — TODOS los movimientos de una cuenta del día
-router.get('/cash/method-detail', auth, async (req, res) => {
+router.get('/cash/method-detail', auth, pastCashPin(false), async (req, res) => {
   const { method } = req.query;
   const tz = await getShopTz(req.shopId);
   const date = req.query.date || shopDate(tz);
@@ -512,7 +528,7 @@ router.get('/cash/method-detail', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash/movements?date= — todos los movimientos del día (todas las cuentas), en orden
-router.get('/cash/movements', auth, async (req, res) => {
+router.get('/cash/movements', auth, pastCashPin(false), async (req, res) => {
   const tz = await getShopTz(req.shopId);
   const date = req.query.date || shopDate(tz);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha inválida' });
@@ -536,7 +552,7 @@ router.post("/cash/close", auth, async (req, res) => {
 // GET /api/dashboard/cash/monthly?year=YYYY — P&L mensual del año
 // Se calcula EN VIVO desde los turnos y movimientos (antes sumaba los cierres de caja guardados:
 // los días sin cierre no aparecían y un cierre viejo no veía cobros posteriores).
-router.get('/cash/monthly', auth, async (req, res) => {
+router.get('/cash/monthly', auth, pastCashPin(true), async (req, res) => {
   try {
     const tz = await getShopTz(req.shopId);
     const today = shopDate(tz);
@@ -594,7 +610,7 @@ router.get('/cash/monthly', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash/week-compare — esta semana vs semana pasada (en vivo, por día del local)
-router.get('/cash/week-compare', auth, async (req, res) => {
+router.get('/cash/week-compare', auth, pastCashPin(true), async (req, res) => {
   try {
     const tz = await getShopTz(req.shopId);
     const today = shopDate(tz);
@@ -634,7 +650,7 @@ router.get('/cash/week-compare', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash/history — historial de cierres
-router.get('/cash/history', auth, async (req, res) => {
+router.get('/cash/history', auth, pastCashPin(true), async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT * FROM cash_registers WHERE shop_id=$1 ORDER BY date DESC LIMIT 30`,
@@ -645,7 +661,7 @@ router.get('/cash/history', auth, async (req, res) => {
 });
 
 // GET /api/dashboard/cash/day-detail?date= — detalle completo de un día cerrado
-router.get('/cash/day-detail', auth, async (req, res) => {
+router.get('/cash/day-detail', auth, pastCashPin(false), async (req, res) => {
   const date = req.query.date;
   if (!date) return res.status(400).json({ error: 'Se requiere date' });
   const shopId = req.shopId;

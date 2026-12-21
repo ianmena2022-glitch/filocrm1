@@ -5833,7 +5833,16 @@ async function api(method, path, body, _pinRetry) {
 function savePinPass(r) {
   if (r && r.pin_pass) window._pinPass = { v: r.pin_pass, exp: Date.now() + 14 * 60 * 1000 };
 }
-async function askOwnerPinPass(reason) {
+// Si llegan varios pedidos protegidos a la vez, se pide el PIN una sola vez y todos esperan esa respuesta
+function askOwnerPinPass(reason) {
+  if (!window._pinAsking) window._pinAsking = _askOwnerPinPass(reason).finally(() => { window._pinAsking = null; });
+  return window._pinAsking;
+}
+// true si para ver la caja de otros días hay que pedir el PIN (no hay un pase vigente)
+function cajaPinNeeded() {
+  return isRevenuePinEnabled() && !(window._pinPass && window._pinPass.exp > Date.now());
+}
+async function _askOwnerPinPass(reason) {
   if ((window._failedPinAttempts || 0) >= 5) {
     showToast('⛔', 'Demasiados intentos', 'Recargá la página o esperá 5 min');
     return false;
@@ -14944,6 +14953,13 @@ async function loadPnL() {
 
 async function loadPnLWeek() {
   const el = document.getElementById('pnl-week-content');
+  if (!isRevenueUnlocked()) {
+    el.innerHTML = `<div style="padding:20px;text-align:center;color:var(--gray)">
+      <div style="font-size:28px;letter-spacing:5px;margin-bottom:8px">••••••</div>
+      <button type="button" onclick="askRevenuePin()" style="background:transparent;border:1px solid rgba(255,255,255,.15);color:var(--yellow);padding:8px 16px;border-radius:9px;font-size:13px;cursor:pointer">🔒 Ver con PIN</button>
+    </div>`;
+    return;
+  }
   try {
     const d = await api('GET', '/dashboard/cash/week-compare');
     const { this_week, last_week, delta } = d;
@@ -15179,6 +15195,14 @@ function cajaFetchDay(date) {
 
 // Muestra un día. Si se tocan las flechas varias veces seguidas, solo se pinta el último.
 async function cajaShowDay(date) {
+  // Días anteriores con el PIN de facturación activo: pedirlo antes; si no lo ponen, volver a hoy
+  if (date < shopToday() && cajaPinNeeded()) {
+    if (!(await askOwnerPinPass('Ver la caja de días anteriores necesita el PIN del dueño'))) {
+      date = shopToday();
+      const inp = document.getElementById('caja-date');
+      if (inp) inp.value = date;
+    }
+  }
   const id = ++_cajaReq;
   const panel = document.getElementById('dash-panel-caja');
   cajaUpdateDateLabel(date);
@@ -15191,7 +15215,7 @@ async function cajaShowDay(date) {
     if (movs) { _cajaMovs = movs; renderCajaMovements(); }
     else document.getElementById('caja-movs').innerHTML = `<div class="cj-empty">No se pudieron cargar los movimientos.</div>`;
     // Dejar listo el día anterior, que es al que más se va
-    setTimeout(() => { if (id === _cajaReq) cajaFetchDay(cajaAddDays(date, -1)).catch(() => {}); }, 300);
+    setTimeout(() => { if (id === _cajaReq && !cajaPinNeeded()) cajaFetchDay(cajaAddDays(date, -1)).catch(() => {}); }, 300);
   } catch (e) {
     if (id !== _cajaReq) return;
     showToast('❌', 'Error al cargar la caja', e.message);
@@ -15298,10 +15322,10 @@ async function loadCashSummary() {
     const [, debts, history] = await Promise.all([
       cajaShowDay(date),
       api('GET', '/dashboard/debts'),
-      api('GET', '/dashboard/cash/history')
+      cajaPinNeeded() ? Promise.resolve(null) : api('GET', '/dashboard/cash/history')
     ]);
     renderDebts(debts);
-    renderCashHistory(history);
+    if (history) renderCashHistory(history); else renderCashHistoryLocked();
   } catch(e) {
     console.error('loadCashSummary error:', e.message);
     showToast('❌', 'Error al actualizar caja', e.message);
@@ -15535,6 +15559,22 @@ function renderDebts(debts) {
     return;
   }
   el.innerHTML = debtsByClientHtml(debts, true);
+}
+
+// Con el PIN de facturación activo, los cierres anteriores quedan tapados hasta poner el PIN
+function renderCashHistoryLocked() {
+  const el = document.getElementById('cash-history-list');
+  if (!el) return;
+  el.innerHTML = `<div id="cash-history-locked" style="padding:30px 20px;text-align:center;color:var(--gray)">
+    <div style="font-size:28px;letter-spacing:5px;margin-bottom:8px">••••••</div>
+    <div style="font-size:13px;margin-bottom:12px">Los cierres anteriores se ven con el PIN del dueño</div>
+    <button type="button" onclick="unlockCashHistory()" style="background:transparent;border:1px solid rgba(255,255,255,.15);color:var(--yellow);padding:8px 16px;border-radius:9px;font-size:13px;cursor:pointer">🔒 Ver con PIN</button>
+  </div>`;
+}
+async function unlockCashHistory() {
+  if (!(await askOwnerPinPass('Ver los cierres anteriores necesita el PIN del dueño'))) return;
+  try { renderCashHistory(await api('GET', '/dashboard/cash/history')); }
+  catch (e) { showToast('❌', 'Error', e.message); }
 }
 
 function renderCashHistory(history) {
@@ -18540,7 +18580,9 @@ function unmaskAllMonthlyRevenue() {
   _run(window.loadDashboard);
   _run(window.loadEnterpriseDashboard);
   _run(window.loadPnLMonthly);
+  _run(window.loadPnLWeek);
   _run(window.loadEquipo);
+  if (document.getElementById('cash-history-locked')) api('GET', '/dashboard/cash/history').then(renderCashHistory).catch(() => {});
 }
 
 // Modal de unlock — PIN enmascarado + rate limit cliente (bloqueo tras 5 intentos)

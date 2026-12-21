@@ -1,4 +1,5 @@
-// PIN del dueño para cambios que tocan la plata del equipo (los % de comisión).
+// PIN del dueño para cambios que tocan la plata del equipo (los % de comisión)
+// y para ver la caja de días anteriores.
 // Es el mismo PIN de facturación: si el local no lo tiene activado, nada cambia.
 // Al verificar el PIN, el servidor entrega un "pase" firmado que dura 15 minutos y el panel
 // lo manda en el encabezado X-Filo-Pin-Pass en los pedidos protegidos.
@@ -52,4 +53,4 @@ const samePct = (a, b) => {
   return Math.abs(x - y) < 0.001;
 };
 
-module.exports = { issuePinPass, requireOwnerPin, checkOwnerPin, samePct };
+module.exports = { issuePinPass, pinMissing, requireOwnerPin, checkOwnerPin, samePct };
