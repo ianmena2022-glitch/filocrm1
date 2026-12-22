@@ -5,7 +5,13 @@ _quietSignal.install();
 // Baileys v7 — ESM-only, lazy dynamic import desde CJS
 let _baileys = null;
 async function getBaileys() {
-  if (!_baileys) _baileys = await import('@whiskeysockets/baileys');
+  if (!_baileys) {
+    // Ajuste para no reintentar para siempre mensajes que no se pueden descifrar (ver baileysPatch.js).
+    // En producción ya viene aplicado desde el build; acá es por si no.
+    try { require('./baileysPatch').applyBaileysPatch(); }
+    catch (e) { console.error('[WPP] ⚠️ no se pudo aplicar el ajuste a Baileys:', e.message); }
+    _baileys = await import('@whiskeysockets/baileys');
+  }
   return _baileys;
 }
 
@@ -259,6 +265,7 @@ function startHealthCheck(shopId) {
       healthTicks[shopId] = (healthTicks[shopId] || 0) + 1;
       if (healthTicks[shopId] % 5 === 0) await saveSessionToDB(shopId);
       if (healthTicks[shopId] % 15 === 0) _checkDeaf(shopId).catch(() => {});
+      if (healthTicks[shopId] % 5 === 0) _checkUnreadable(shopId).catch(() => {});
     } catch (e) {
       healthFailures[shopId] = (healthFailures[shopId] || 0) + 1;
       console.warn(`[WPP health] shop ${shopId} fallo ${healthFailures[shopId]}/2: ${e.message}`);
@@ -999,6 +1006,9 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     // del cliente o uno vacío (inconsistencia que un cliente oficial nunca tiene). Si ya no lo
     // tenemos, undefined: no se reenvía nada.
     getMessage: async (key) => _getSent(shopId, key?.id),
+    // Antes de pedir el reenvío de un mensaje que no se pudo descifrar: ¿vale la pena o se da por
+    // recibido para que WhatsApp deje de mandarlo? (ver baileysPatch.js)
+    filoGiveUpDecrypt: async (msg) => _giveUpDecrypt(shopId, msg),
     shouldIgnoreJid: (jid) => {
       if (jid === 'status@broadcast') return true;
       if (jid.endsWith('@newsletter')) return true;
@@ -1184,6 +1194,14 @@ async function _connect(shopId, onQR, onConnected, onDisconnected) {
     const fromMe = messages[0]?.key?.fromMe;
     console.log(`[WPP] upsert shop=${shopId} type=${type} count=${messages.length} fromMe=${fromMe} jid=${firstJid}`);
     _lastTraffic[shopId] = Date.now();
+    // Mensajes de clientes que se pudieron leer (para la alerta de "recibe pero no puede leer")
+    for (const m of messages) {
+      const rj = m?.key?.remoteJid || '';
+      if (!m?.key?.fromMe && m.message && !m.messageStubType && (rj.endsWith('@s.whatsapp.net') || rj.endsWith('@lid'))) {
+        _lastRead[shopId] = Date.now();
+        break;
+      }
+    }
     // Lo que el dueño escribe a mano desde el celular (no lo mandó FILO): ese chat lo atiende él
     for (const m of messages) {
       try {
@@ -1840,6 +1858,93 @@ async function _checkDeaf(shopId) {
   } catch (_) {}
 }
 
+// ─── Mensajes que no se pueden descifrar ─────────────────────────────────────
+// Si las claves de un chat quedan desincronizadas, sus mensajes llegan pero no se pueden leer
+// ("Bad MAC"). Baileys pide el reenvío y le dice a WhatsApp que no lo procesó, así que WhatsApp lo
+// vuelve a mandar en cada reconexión, sin fin. Con el ajuste de baileysPatch.js, antes de reintentar
+// se pregunta acá: un mensaje viejo o ya reintentado varias veces se da por recibido y WhatsApp deja
+// de mandarlo. Los recientes se reintentan (así se arreglan las claves de ese chat solas).
+const UNREADABLE_MAX_AGE_MS = 60 * 60 * 1000;   // más viejo que 1 h: no se reintenta
+const UNREADABLE_MAX_TRIES = 3;                 // a la tercera vez que llega ilegible, se da por recibido
+const _decryptTries = new Map();                // `${shopId}:${msgId}` → veces que llegó ilegible
+const _gaveUp = Object.create(null);            // shopId → cuántos se dieron por recibidos (para el log)
+let _gaveUpTimer = null;
+function _giveUpDecrypt(shopId, msg, now = Date.now()) {
+  const id = msg?.key?.id;
+  if (!id) return false;
+  const k = `${shopId}:${id}`;
+  const n = (_decryptTries.get(k) || 0) + 1;
+  _decryptTries.delete(k); _decryptTries.set(k, n);   // al final: los más viejos se borran primero
+  if (_decryptTries.size > 20000) {
+    let drop = 5000;
+    for (const key of _decryptTries.keys()) { _decryptTries.delete(key); if (--drop <= 0) break; }
+  }
+  const ts = _tsSec(msg.messageTimestamp) * 1000;
+  if (n === 1 && !msg.key.fromMe) _noteUnreadable(shopId, msg.key.remoteJid, ts || now, now);
+  const giveUp = (ts > 0 && now - ts > UNREADABLE_MAX_AGE_MS) || n >= UNREADABLE_MAX_TRIES;
+  if (giveUp) {
+    _gaveUp[shopId] = (_gaveUp[shopId] || 0) + 1;
+    if (!_gaveUpTimer) {
+      _gaveUpTimer = setTimeout(() => {
+        _gaveUpTimer = null;
+        for (const [s, c] of Object.entries(_gaveUp)) {
+          console.log(`[WPP] shop=${s}: ${c} mensaje(s) que no se pueden descifrar se dieron por recibidos (WhatsApp deja de reenviarlos)`);
+          delete _gaveUp[s];
+        }
+      }, 60 * 1000);
+      if (_gaveUpTimer.unref) _gaveUpTimer.unref();
+    }
+  }
+  return giveUp;
+}
+
+// Alerta: un número que recibe mensajes de clientes pero no puede leer ninguno. La de arriba
+// ("sin recibir nada") no lo detectaba: estos números reciben mucho, solo que ilegible.
+const UNREADABLE_WINDOW_MS = 2 * 3600 * 1000;
+const UNREADABLE_ALERT_MIN = 5;                 // mensajes ilegibles de clientes en la ventana
+const _unreadable = Object.create(null);        // shopId → [{ at (hora del mensaje), jid }]
+const _lastRead = Object.create(null);          // shopId → ms del último mensaje de un cliente leído
+const _unreadableAlertAt = Object.create(null);
+function _noteUnreadable(shopId, jid, at, now = Date.now()) {
+  if (now - at > UNREADABLE_WINDOW_MS) return;  // solo cuentan los mensajes recientes (no la cola vieja)
+  const arr = _unreadable[shopId] || (_unreadable[shopId] = []);
+  arr.push({ at, jid: jid || '' });
+  if (arr.length > 500) arr.splice(0, arr.length - 500);
+}
+// Cantidad de mensajes recientes de clientes que no se pudieron leer, si en la ventana no se leyó
+// ninguno y vienen de al menos 2 chats (uno solo puede ser un chat roto, no el número). Si no, 0.
+function unreadableFor(shopId, now = Date.now()) {
+  if (statuses[shopId] !== 'connected') return 0;
+  const arr = (_unreadable[shopId] || []).filter(e => now - e.at <= UNREADABLE_WINDOW_MS);
+  _unreadable[shopId] = arr;
+  if (arr.length < UNREADABLE_ALERT_MIN) return 0;
+  if (now - (_lastRead[shopId] || 0) < UNREADABLE_WINDOW_MS) return 0;
+  if (new Set(arr.map(e => e.jid)).size < 2) return 0;
+  return arr.length;
+}
+async function _checkUnreadable(shopId) {
+  const n = unreadableFor(shopId);
+  if (!n) return;
+  if (Date.now() - (_unreadableAlertAt[shopId] || 0) < 24 * 3600 * 1000) return;
+  _unreadableAlertAt[shopId] = Date.now();
+  console.warn(`[WPP] ⚠️ shop ${shopId}: ${n} mensajes de clientes en las últimas 2 h que no se pudieron leer y ninguno leído — las claves quedaron desincronizadas. Hay que volver a vincularlo.`);
+  try {
+    await require('./notifications').create({
+      shopId, recipientShopId: shopId, type: 'wpp.unreadable', icon: '⚠️',
+      title: 'El bot no puede leer los mensajes de WhatsApp',
+      body: `En las últimas 2 h llegaron ${n} mensajes de clientes que FILO no pudo leer, así que el bot no los contesta. Entrá a Configuración → WhatsApp, desconectalo y volvé a escanear el QR con el celular del negocio.`,
+      link: '/app#configuracion',
+    });
+  } catch (_) {}
+  try {
+    const r = await pool.query('SELECT name FROM shops WHERE id=$1', [shopId]);
+    require('./push').sendToAdmins({
+      title: '⚠️ WhatsApp no puede leer mensajes', body: `${r.rows[0]?.name || 'Shop ' + shopId}: ${n} mensajes de clientes ilegibles en 2 h y ninguno leído. Hay que volver a vincular.`,
+      icon: '/favicon.ico', data: { url: '/admin', type: 'wpp.unreadable', shopId },
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 // Mensajes enviados recientes, para poder reenviarlos idénticos si el destinatario lo pide
 // (ver getMessage en makeWASocket). Solo memoria: 24 hs, hasta 3000 mensajes.
 const _sentMsgs = new Map();               // `${shopId}:${msgId}` → { message, at }
@@ -2197,6 +2302,7 @@ function wppStats() {
     last_activity_min: _lastActivity[id] ? Math.round((now - _lastActivity[id]) / 60000) : null,
     last_inbound_min: _lastTraffic[id] ? Math.round((now - _lastTraffic[id]) / 60000) : null,
     no_inbound_hours: deafFor(id, now) ? Math.round(deafFor(id, now) / 3600000) : 0,
+    unreadable_msgs: unreadableFor(id, now),
     sent_today: wppGuard.countToday(id)
   })).sort((a,b) => (a.last_activity_min||0) - (b.last_activity_min||0));
   return {
@@ -2210,4 +2316,4 @@ function wppStats() {
   };
 }
 
-module.exports = { __test: { _setBaileys: (b) => { _baileys = b; }, sockets, statuses, qrAttempts, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, humanHandledFor, _noteHuman, _noteChat, chatHistory, deafFor, _lastTraffic, _connectedAt, _markOwnId, _isOwnId, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };
+module.exports = { __test: { _setBaileys: (b) => { _baileys = b; }, sockets, statuses, qrAttempts, guard: wppGuard, markBanned, saveSessionToDB, restoreSessionFromDB, offlineToAnswer, humanHandledFor, _noteHuman, _noteChat, chatHistory, deafFor, _lastTraffic, _connectedAt, _giveUpDecrypt, unreadableFor, _lastRead, _unreadable, _decryptTries, _markOwnId, _isOwnId, reconnectDelayMs, holdDaysFor, carefulDaysFor, warmupFor, warmupBlock }, shutdownAll, banHold, liftBanHold, AUTO_DEFAULTS, autoEnabled, getAutoPrefs, setAutoPrefs, setCareful, ensureWppSafetyCols, resolveWppShopId, hasWhatsApp, startSession, getStatus, sendText, isOptedOut, addOptOut, closeSession, clearSession, reconnectAllShops, qrCodes, renderTemplate, normalizePhoneAR, wppStats, sweepIdle };

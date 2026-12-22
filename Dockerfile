@@ -10,6 +10,9 @@ RUN npm install --production
 
 COPY backend/ .
 
+# Ajuste a la libreria de WhatsApp (ver src/services/baileysPatch.js). Si no se puede aplicar, falla el build.
+RUN node scripts/patch-baileys.js
+
 EXPOSE 3000
 
 CMD ["node", "src/index.js"]
