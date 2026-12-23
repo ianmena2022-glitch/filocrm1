@@ -1014,6 +1014,8 @@ button, .btn, .nav-item, [role="button"], [onclick] { touch-action: manipulation
   text-transform: uppercase; cursor: pointer; transition: all 0.2s;
 }
 .btn-motor:hover { box-shadow: 0 4px 16px rgba(255,209,0,0.35); }
+.btn-motor.wpp-off { background: var(--red); color: #fff; }
+.btn-motor.wpp-off:hover { box-shadow: 0 4px 16px rgba(255,67,67,0.35); }
 .btn-motor.secondary {
   background: transparent;
   border: 1px solid rgba(255,209,0,0.3);
@@ -11093,6 +11095,7 @@ async function loadSettings() {
       dot.className = 'wpp-dot disconnected';
       txt.textContent = 'WhatsApp no conectado';
     }
+    setWppBtn(false, !!settings.wpp_connected);
 
     // Si es sucursal, verificar si el enterprise usa WPP compartido
     if (currentShop?.is_branch) {
@@ -11404,11 +11407,8 @@ async function loadWppAuto() {
       if (d.hold_until) holdEl.textContent = `${d.ban_count > 1 ? `Ya es la ${d.ban_count}ª vez que WhatsApp lo bloquea. ` : ''}Vas a poder reconectarlo desde el ${fmtD(d.hold_until)}. Si se reconecta antes, WhatsApp lo vuelve a bloquear enseguida y puede perderse para siempre. Si querés conectar un número distinto, escribinos y te lo habilitamos.`;
     }
     const isOn = document.getElementById('wpp-dot')?.classList.contains('connected');
-    if (btn && d.hold_until && !isOn) {
-      btn.disabled = true;
-      btn.style.opacity = '.45';
-      btn.textContent = `⏳ Se puede reconectar desde el ${fmtD(d.hold_until)}`;
-    }
+    window._wppHoldText = d.hold_until ? `⏳ Se puede reconectar desde el ${fmtD(d.hold_until)}` : '';
+    if (btn && !isOn) setWppBtn(false, false);
     const warm = document.getElementById('wpp-warmup-info');
     if (warm) {
       warm.style.display = d.warmup ? 'block' : 'none';
@@ -11791,6 +11791,7 @@ function onWppConnected() {
   document.getElementById('wpp-dot').className = 'wpp-dot connected';
   document.getElementById('wpp-status-text').textContent = 'WhatsApp conectado ✅';
   document.getElementById('wpp-qr-container').style.display = 'none';
+  setWppBtn(false, true);
   showToast('✅', 'WhatsApp conectado', 'Ya podés enviar mensajes desde FILO');
   // Cerrar banner de alerta si había uno
   dismissWppBanner();
@@ -11877,6 +11878,38 @@ function wppRiskModal() {
   });
 }
 
+// Botón de WhatsApp: amarillo "Conectar" o rojo "Desconectar" según el estado
+function setWppBtn(ent, connected) {
+  const btn = document.getElementById(ent ? 'ent-wpp-connect-btn' : 'wpp-connect-btn');
+  if (!btn) return;
+  btn.disabled = false; btn.style.opacity = '';
+  btn.classList.toggle('wpp-off', !!connected);
+  btn.textContent = connected ? '🔌 Desconectar WhatsApp' : '📱 Conectar WhatsApp';
+  btn.onclick = connected ? () => disconnectWhatsapp(ent) : () => (ent ? connectEntWpp() : connectWhatsapp());
+  // Número bloqueado por WhatsApp: no se puede reconectar hasta que pase la espera
+  if (!ent && !connected && window._wppHoldText) {
+    btn.disabled = true; btn.style.opacity = '.45'; btn.textContent = window._wppHoldText;
+  }
+}
+
+async function disconnectWhatsapp(ent) {
+  if (!(await confirmModal('¿Desconectar WhatsApp?', 'FILO se desvincula de tu número: el bot deja de contestar y no se mandan recordatorios ni avisos hasta que lo vuelvas a conectar con el QR.', { danger: true, confirmText: 'Desconectar' }))) return;
+  const btn = document.getElementById(ent ? 'ent-wpp-connect-btn' : 'wpp-connect-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Desconectando...'; }
+  try {
+    await api('POST', '/settings/whatsapp/disconnect');
+    const dot = document.getElementById(ent ? 'ent-wpp-dot' : 'wpp-dot');
+    const txt = document.getElementById(ent ? 'ent-wpp-status-text' : 'wpp-status-text');
+    if (dot) dot.className = 'wpp-dot disconnected';
+    if (txt) txt.textContent = 'WhatsApp no conectado';
+    setWppBtn(ent, false);
+    showToast('🔌', 'WhatsApp desconectado', 'Cuando quieras, tocá Conectar WhatsApp y escaneá el QR');
+  } catch (e) {
+    setWppBtn(ent, true);
+    showToast('❌', 'Error', e.message || 'No se pudo desconectar');
+  }
+}
+
 async function connectWhatsapp(opts) {
   if (!(opts && opts.riskOk) && !(await wppRiskModal())) return;
   const btn = document.getElementById('wpp-connect-btn');
@@ -11923,7 +11956,7 @@ async function connectWhatsapp(opts) {
       showToast('❌', 'Error', msg);
     }
   } finally {
-    btn.disabled = false; btn.textContent = '📱 Conectar WhatsApp';
+    setWppBtn(false, document.getElementById('wpp-dot')?.classList.contains('connected'));
   }
 }
 
@@ -11950,6 +11983,7 @@ function onEntWppConnected() {
   if (dot) dot.className = 'wpp-dot connected';
   if (txt) txt.textContent = 'WhatsApp conectado ✅';
   if (qr)  qr.style.display = 'none';
+  setWppBtn(true, true);
   showToast('✅', 'WhatsApp conectado', 'Ya podés recibir mensajes de clientes');
   // Cerrar banner de alerta
   dismissWppBanner();
@@ -12033,7 +12067,7 @@ async function connectEntWpp(opts) {
       showToast('❌', 'Error', msg);
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📱 Conectar WhatsApp'; }
+    setWppBtn(true, document.getElementById('ent-wpp-dot')?.classList.contains('connected'));
   }
 }
 
@@ -16625,6 +16659,7 @@ async function openEnterpriseConfig() {
       const txt = document.getElementById('ent-wpp-status-text');
       if (dot) dot.className = wppStatus.connected ? 'wpp-dot connected' : 'wpp-dot disconnected';
       if (txt) txt.textContent = wppStatus.connected ? 'WhatsApp conectado ✅' : 'WhatsApp no conectado';
+      setWppBtn(true, !!wppStatus.connected);
     } catch(e) { /* ignorar si falla */ }
     document.getElementById('modal-ent-config').style.display = 'flex';
   } catch(e) { showToast('❌','Error',e.message); }

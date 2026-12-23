@@ -553,6 +553,17 @@ router.post('/whatsapp/reset', auth, async (req, res) => {
   }
 });
 
+// POST /api/settings/whatsapp/disconnect — el negocio desvincula su número
+router.post('/whatsapp/disconnect', auth, ownerOnly, async (req, res) => {
+  try {
+    await wpp.closeSession(req.shopId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('WPP disconnect error:', e.message);
+    res.status(500).json({ ok: false, error: 'No se pudo desconectar WhatsApp. Probá de nuevo.' });
+  }
+});
+
 router.post('/whatsapp/connect', auth, async (req, res) => {
   try {
     const data = await wpp.startSession(req.shopId);

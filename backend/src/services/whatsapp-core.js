@@ -429,6 +429,8 @@ async function clearSession(shopId) {
     delete _connectedAt[shopId];
     delete _lastTraffic[shopId];
     delete _deafAlertAt[shopId];
+    delete _lastRead[shopId];
+    delete _unreadable[shopId];
     // Reset backoff al limpiar manualmente
     delete qrAttempts[shopId];
     delete qrCooldownUntil[shopId];
@@ -2157,18 +2159,25 @@ async function sendText(shopId, phone, message, opts = {}) {
 
 // Cerrar sesión
 async function closeSession(shopId) {
-  try {
-    const sock = sockets[shopId];
-    if (sock) {
-      await sock.logout();
-      delete sockets[shopId];
+  // Desconexión pedida por el negocio: se desvincula FILO del celular (como cerrar sesión en
+  // WhatsApp Web) y se borra la sesión guardada. Se saca la conexión de la lista antes de cerrarla
+  // para que su cierre no dispare una reconexión.
+  const sock = sockets[shopId];
+  delete sockets[shopId];
+  if (sock) {
+    try {
+      await Promise.race([
+        Promise.resolve().then(() => sock.logout()),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('logout timeout')), 8000)),
+      ]);
+    } catch (e) {
+      console.log(`[WPP] shop ${shopId}: no se pudo avisar la desvinculación a WhatsApp (${String(e.message || e).slice(0, 60)})`);
     }
-    await pool.query('UPDATE shops SET wpp_connected=FALSE, wpp_session=NULL WHERE id=$1', [shopId]);
-    return true;
-  } catch (e) {
-    console.error('closeSession error:', e.message);
-    return false;
+    try { sock.end?.(undefined); } catch (_) {}
   }
+  await clearSession(shopId);
+  console.log(`[WPP] shop ${shopId}: WhatsApp desconectado por el negocio`);
+  return true;
 }
 
 // Al iniciar el servidor, reconectar shops que tenían WhatsApp conectado.
