@@ -14,14 +14,14 @@ const shopContext = new AsyncLocalStorage();
 // las claves de ese chat quedaron viejas) llegaban de a cientos, cada uno como error suelto.
 // Se cuentan por negocio y se imprime un solo aviso por minuto.
 const FLUSH_MS = 60 * 1000;
-const decryptCounts = new Map(); // shopId|'?' -> {badMac, failed}
+const decryptCounts = new Map(); // shopId|'?' -> {badMac, desync, failed}
 let flushTimer = null;
 let origWarn = console.warn.bind(console);
 
 function countDecrypt(kind) {
   const ctx = shopContext.getStore();
   const key = ctx && ctx.shopId != null ? String(ctx.shopId) : '?';
-  const c = decryptCounts.get(key) || { badMac: 0, failed: 0 };
+  const c = decryptCounts.get(key) || { badMac: 0, desync: 0, failed: 0 };
   c[kind]++;
   decryptCounts.set(key, c);
   if (!flushTimer) {
@@ -34,8 +34,8 @@ function flushDecrypt() {
   flushTimer = null;
   if (!decryptCounts.size) return;
   const parts = [...decryptCounts.entries()]
-    .sort((a, b) => (b[1].badMac + b[1].failed) - (a[1].badMac + a[1].failed))
-    .map(([k, c]) => `negocio ${k}: ${c.badMac} Bad MAC${c.failed ? `, ${c.failed} sin descifrar` : ''}`);
+    .sort((a, b) => (b[1].badMac + b[1].desync + b[1].failed) - (a[1].badMac + a[1].desync + a[1].failed))
+    .map(([k, c]) => `negocio ${k}: ${c.badMac} Bad MAC${c.desync ? `, ${c.desync} con clave desfasada` : ''}${c.failed ? `, ${c.failed} sin descifrar` : ''}`);
   decryptCounts.clear();
   origWarn(`[signal] aviso: mensajes entrantes que no se pudieron descifrar en el último minuto → ${parts.join(' · ')}`);
 }
@@ -64,6 +64,9 @@ function install() {
       const first = typeof args[0] === 'string' ? args[0] : '';
       // "Session error:Error: Bad MAC" / "Failed to decrypt…" → se cuentan y se resumen por minuto
       if (first.startsWith('Session error:') && /Bad MAC/.test(first)) return countDecrypt('badMac');
+      // "Over 2000 messages into the future!": la clave del chat quedó muy atrasada. La librería lo
+      // imprime una vez por cada clave guardada que prueba (unas 50 líneas por mensaje).
+      if (first.startsWith('Session error:') && /Over \d+ messages into the future/.test(first)) return countDecrypt('desync');
       if (first.startsWith('Failed to decrypt message with any known session')) return countDecrypt('failed');
       if (first.startsWith('Session error:')) {
         return orig(`[signal] ${first.split('\n')[0].replace(/^Session error:\s*/, 'error de sesión: ')}`);
